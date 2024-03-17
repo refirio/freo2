@@ -114,7 +114,6 @@
                                             </div>
                                         </div>
                                         <?php endif ?>
-                                        <!-- 後からpage用に別のviewを作るので、別ファイルのままにしておく -->
                                         <?php import('app/views/admin/field_set.php') ?>
                                         <div class="form-group mt-4">
                                             <button type="button" class="btn btn-primary px-4 preview">確認</button>

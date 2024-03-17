@@ -42,7 +42,7 @@ if (!empty($fields)) {
 db_transaction();
 
 if (empty($_SESSION['post']['entry']['id'])) {
-    // 記事を登録
+    // エントリーを登録
     $resource = service_entry_insert([
         'values' => [
             'type_id'      => $_SESSION['post']['entry']['type_id'],
@@ -63,7 +63,7 @@ if (empty($_SESSION['post']['entry']['id'])) {
         error('データを登録できません。');
     }
 } else {
-    // 記事を編集
+    // エントリーを編集
     $resource = service_entry_update([
         'set'  => [
             'type_id'      => $_SESSION['post']['entry']['type_id'],

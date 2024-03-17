@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // 記事情報を取得
+        // エントリー情報を取得
         header('Content-Type: application/json; charset=' . MAIN_CHARSET);
 
         echo json_encode([
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ((empty($_POST['view']) || $_POST['view'] !== 'preview')) {
-    // 記事の表示用データ作成
+    // エントリーの表示用データ作成
     $_view['entry'] = model('view_entries', $_view['entry']);
 }
 
