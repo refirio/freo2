@@ -6,6 +6,13 @@
                             <svg class="bi flex-shrink-0 me-1 mb-1" width="24" height="24"><use xlink:href="#symbol-pencil-square"/></svg>
                             コミュニケーション
                         </h2>
+                        <nav style="--bs-breadcrumb-divider: '>';">
+                            <ol class="breadcrumb">
+                                <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/">ホーム</a></li>
+                                <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/contact">お問い合わせ管理</a></li>
+                                <li class="breadcrumb-item active"><?php h($_view['title']) ?></li>
+                            </ol>
+                        </nav>
                     </div>
 
                     <div class="card shadow-sm mb-3">
@@ -18,7 +25,7 @@
                                 <div class="card-body">
                                     <dl class="row">
                                         <dt class="col-sm-2">日時</dt>
-                                        <dd class="col-sm-10"><?php h($_view['contact']['created']) ?></dd>
+                                        <dd class="col-sm-10"><?php h(localdate('Y/m/d H:i:s', $_view['contact']['created'])) ?></dd>
                                         <?php if (!empty($_view['contact']['user_id'])) : ?>
                                         <dt class="col-sm-2">ユーザー名</dt>
                                         <dd class="col-sm-10"><?php h($_view['contact']['user_username']) ?></dd>
