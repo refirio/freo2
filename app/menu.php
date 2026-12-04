@@ -141,6 +141,13 @@ $GLOBALS['menu_contents'] = [
                 'icon'   => '#symbol-list-ul',
                 'show'   => $GLOBALS['setting']['menu_admin_category'],
             ],
+            'tag' => [
+                'name'   => 'タグ管理',
+                'link'   => '/admin/tag',
+                'active' => '/^tag(_|$)/',
+                'icon'   => '#symbol-list-ul',
+                'show'   => $GLOBALS['setting']['menu_admin_tag'],
+            ],
             'field' => [
                 'name'   => 'フィールド管理',
                 'link'   => '/admin/field',

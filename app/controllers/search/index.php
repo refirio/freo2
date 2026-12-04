@@ -24,8 +24,28 @@ if (isset($_GET['types']) && is_array($_GET['types'])) {
 }
 $targets = empty($types) ? array_keys($_view['search_types']) : $types;
 
-// 検索したか（フォームは必ず keyword を送る。キーワードが空でも、ほかの条件で新しい順に出す）
-$_view['searched'] = isset($_GET['keyword']);
+// タグ（コードで指定する。どれかのタグが付いたもの）
+$_view['tags'] = model('select_tags', [
+    'order_by' => 'tags.sort, tags.id',
+]);
+
+$tag_codes = [];
+$tag_ids   = [];
+if (isset($_GET['tags']) && is_array($_GET['tags'])) {
+    $tag_ids_by_code = array_column($_view['tags'], 'id', 'code');
+    foreach ($_GET['tags'] as $tag_code) {
+        if (!is_string($tag_code) || in_array($tag_code, $tag_codes, true)) {
+            continue;
+        }
+        $tag_codes[] = $tag_code;
+        if (isset($tag_ids_by_code[$tag_code])) {
+            $tag_ids[] = $tag_ids_by_code[$tag_code];
+        }
+    }
+}
+
+// 検索したか（フォームは必ず keyword を送る。記事のタグのリンクは tags だけを送る。キーワードが空でも、ほかの条件で新しい順に出す）
+$_view['searched'] = isset($_GET['keyword']) || !empty($tag_codes);
 
 // 絞り込み条件を初期化（フォームに出すため、文字列でない値は空にする）
 foreach (['keyword', 'datetime_begin', 'datetime_end'] as $key) {
@@ -34,6 +54,7 @@ foreach (['keyword', 'datetime_begin', 'datetime_end'] as $key) {
     }
 }
 $_GET['types'] = $types;
+$_GET['tags']  = $tag_codes;
 
 // ページを取得
 if (isset($_GET['page']) && is_string($_GET['page'])) {
@@ -49,10 +70,12 @@ $_view['search_pager'] = null;
 
 if ($_view['searched']) {
     // 絞り込み条件を作成（公開側なので、パスワード認証の記事は認証済みのものだけ本文を照合する）
+    // 指定したタグが1つも無ければ、何も見つからないようにする（タグの条件を外すと、すべてが見つかるため）
     $filters = model('filter_entries', [
         'keyword'        => $_GET['keyword'],
         'datetime_begin' => $_GET['datetime_begin'],
         'datetime_end'   => $_GET['datetime_end'],
+        'tag_sets'       => empty($tag_codes) ? [] : (empty($tag_ids) ? [0] : $tag_ids),
     ], [
         'associate' => true,
         'published' => true,
@@ -93,6 +116,9 @@ if ($_view['searched']) {
     }
     foreach ($types as $type) {
         $pagers[] = 'types[]=' . rawurlencode($type);
+    }
+    foreach ($tag_codes as $tag_code) {
+        $pagers[] = 'tags[]=' . rawurlencode($tag_code);
     }
     $_view['search_pager'] = '/search?' . implode('&', $pagers) . '&page=';
 }

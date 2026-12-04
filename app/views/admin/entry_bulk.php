@@ -48,6 +48,7 @@
                             <th class="text-nowrap">承認</th>
                             <th class="text-nowrap">公開</th>
                             <th class="text-nowrap d-none d-md-table-cell">カテゴリー</th>
+                            <th class="text-nowrap d-none d-md-table-cell">タグ</th>
                         </tr>
                     </thead>
                     <tfoot>
@@ -58,6 +59,7 @@
                             <th class="text-nowrap">承認</th>
                             <th class="text-nowrap">公開</th>
                             <th class="text-nowrap d-none d-md-table-cell">カテゴリー</th>
+                            <th class="text-nowrap d-none d-md-table-cell">タグ</th>
                         </tr>
                     </tfoot>
                     <tbody>
@@ -71,6 +73,11 @@
                             <td class="d-none d-md-table-cell">
                                 <?php foreach ($entry['category_sets'] as $category_sets) : ?>
                                 <div class="text-nowrap"><?php h($category_sets['category_name']) ?></div>
+                                <?php endforeach ?>
+                            </td>
+                            <td class="d-none d-md-table-cell">
+                                <?php foreach ($entry['tag_sets'] ?? [] as $tag_sets) : ?>
+                                <div class="text-nowrap"><?php h($tag_sets['tag_name']) ?></div>
                                 <?php endforeach ?>
                             </td>
                         </tr>

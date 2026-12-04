@@ -3,18 +3,18 @@
 import('app/services/entry.php');
 
 if ($_REQUEST['_work'] !== 'feed') {
-    // パスから絞り込み条件を取得（/entry/category/<コード>/、/entry/archive/<年月>/、/entry/page/<ページ>/）
+    // パスから絞り込み条件を取得（/entry/category/<コード>/、/entry/archive/<年月>/、/entry/tag/<コード>/、/entry/page/<ページ>/）
     $list = service_entry_list_parse(array_slice($_params, 1));
     if ($list === null) {
         warning('ページが見つかりません。');
     }
 
-    if ($list['category'] === null && $list['archive'] === null && $list['page'] === 1) {
+    if ($list['category'] === null && $list['archive'] === null && $list['tag'] === null && $list['page'] === 1) {
         // クエリ文字列は、パスで表せれば新しいURLへ転送
-        if (isset($_GET['category_sets']) || isset($_GET['archive']) || isset($_GET['page'])) {
+        if (isset($_GET['category_sets']) || isset($_GET['archive']) || isset($_GET['tag_sets']) || isset($_GET['page'])) {
             $list_filter = service_entry_list_filter($_GET);
             if ($list_filter !== null) {
-                redirect(service_entry_list_url($list_filter['category'], $list_filter['archive'], $list_filter['page']), 301);
+                redirect(service_entry_list_url($list_filter['category'], $list_filter['archive'], $list_filter['page'], $list_filter['tag']), 301);
             }
         }
     } else {
@@ -37,6 +37,20 @@ if ($_REQUEST['_work'] !== 'feed') {
         }
         if ($list['archive'] !== null) {
             $_GET['archive'] = $list['archive'];
+        }
+        if ($list['tag'] !== null) {
+            $tags = model('select_tags', [
+                'where' => [
+                    'tags.code = :code',
+                    [
+                        'code' => $list['tag'],
+                    ],
+                ],
+            ]);
+            if (empty($tags)) {
+                warning('ページが見つかりません。');
+            }
+            $_GET['tag_sets'] = [$tags[0]['id']];
         }
         if ($list['page'] > 1) {
             $_GET['page'] = $list['page'];
@@ -81,6 +95,10 @@ $_view['entries'] = service_entry_select_published('entry', [
     ],
 ]);
 
+foreach ($_view['entries'] as $index => $entry) {
+    $_view['entries'][$index] = service_entry_tag_urls($entry);
+}
+
 $entry_count = service_entry_select_published('entry', [
     'select' => 'COUNT(DISTINCT entries.id) AS count',
     'where'  => $filters['where'],
@@ -96,7 +114,7 @@ for ($i = 1; $i <= $_view['entry_page']; $i++) {
     if ($list_filter === null) {
         $_view['entry_pages'][$i] = '/entry/?' . ($filters['pager'] ? str_replace('&amp;', '&', $filters['pager']) . '&' : '') . 'page=' . $i;
     } else {
-        $_view['entry_pages'][$i] = service_entry_list_url($list_filter['category'], $list_filter['archive'], $i);
+        $_view['entry_pages'][$i] = service_entry_list_url($list_filter['category'], $list_filter['archive'], $i, $list_filter['tag']);
     }
 }
 
@@ -109,6 +127,14 @@ $_view['categories'] = model('select_categories', [
 ]);
 foreach ($_view['categories'] as $index => $category) {
     $_view['categories'][$index]['url'] = service_entry_list_url($category['code']);
+}
+
+// タグを取得
+$_view['tags'] = model('select_tags', [
+    'order_by' => 'tags.sort, tags.id',
+]);
+foreach ($_view['tags'] as $index => $tag) {
+    $_view['tags'][$index]['url'] = service_entry_list_url(null, null, 1, $tag['code']);
 }
 
 // 月ごとのエントリー数を取得

@@ -24,7 +24,7 @@ $entries = service_entry_select_published('entry', [
 if (empty($entries)) {
     warning('エントリーが見つかりません。');
 } else {
-    $_view['entry'] = $entries[0];
+    $_view['entry'] = service_entry_tag_urls($entries[0]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

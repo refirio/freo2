@@ -60,6 +60,16 @@
                                 </div>
                             </div>
                             <?php endif ?>
+                            <?php if (!empty($_view['tags'])) : ?>
+                            <div class="form-group mb-2">
+                                <label class="fw-bold">タグ</label>
+                                <div id="validate_tag_sets" class="overflow-y-auto border rounded px-2 py-1" style="max-height: 10rem;">
+                                    <?php foreach ($_view['tags'] as $tag) : ?>
+                                    <label><input type="checkbox" name="tag_sets[]" value="<?php t($tag['id']) ?>" class="form-check-input"<?php in_array((string)$tag['id'], $_view['tag_ids'], true) ? e(' checked="checked"') : '' ?>> <?php t($tag['name']) ?></label><br>
+                                    <?php endforeach ?>
+                                </div>
+                            </div>
+                            <?php endif ?>
                             <div class="form-group mb-2">
                                 <label class="fw-bold">公開 <span class="badge bg-danger">必須</span></label>
                                 <select name="public" class="form-select" style="width: 200px;">

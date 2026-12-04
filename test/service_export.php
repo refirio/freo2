@@ -17,6 +17,8 @@ model('categories.php');
 model('category_sets.php');
 model('attributes.php');
 model('attribute_sets.php');
+model('tags.php');
+model('tag_sets.php');
 model('menus.php');
 model('widgets.php');
 model('types.php');
@@ -35,6 +37,8 @@ $GLOBALS['plugin'] = [];
 // 既存データ削除
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'entries;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'category_sets;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tags;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tag_sets;');
 
 // トランザクションを開始
 db_transaction();
@@ -93,6 +97,26 @@ model('insert_category_sets', [
     ],
 ]);
 
+// データ（タグ。「全体に公開」の3件と、会員向けの1件に付ける）
+model('insert_tags', [
+    'values' => [
+        'code' => 'test_export_tag',
+        'name' => '出力のタグ',
+        'sort' => 1,
+    ],
+]);
+$export_tag = intval(db_last_insert_id());
+foreach (model('select_entries', [
+    'where' => 'code IN(' . db_escape('export_all1') . ', ' . db_escape('export_all2') . ', ' . db_escape('export_all3') . ', ' . db_escape('export_user') . ')',
+]) as $export_entry) {
+    model('insert_tag_sets', [
+        'values' => [
+            'tag_id'   => $export_tag,
+            'entry_id' => $export_entry['id'],
+        ],
+    ]);
+}
+
 // 出力するURLの一覧の作成テスト
 {
     // データ（管理者がログインしている状態にする）
@@ -115,6 +139,11 @@ model('insert_category_sets', [
     test_array_haskey('urls archive', $export_files, '/entry/archive/2026-01/');
     test_array_haskey('urls archive other', $export_files, '/entry/archive/2026-02/');
     test_array_not_haskey('urls archive page', $export_files, '/entry/archive/2026-01/page/2/');
+
+    // 結果（タグ。「全体に公開」の3件を2件ずつなので2ページ。会員向けの記事は数えない）
+    test_equals('urls tag', $export_files['/entry/tag/test_export_tag/'], 'entry/tag/test_export_tag/index.html');
+    test_array_haskey('urls tag page', $export_files, '/entry/tag/test_export_tag/page/2/');
+    test_array_not_haskey('urls tag page over', $export_files, '/entry/tag/test_export_tag/page/3/');
 
     // 結果（詳細は「全体に公開」のものだけ。管理者がログインしていても、会員向けの記事は入らない）
     test_equals('urls detail', $export_files['/entry/detail/export_all1'], 'entry/detail/export_all1/index.html');
@@ -548,6 +577,8 @@ db_rollback();
 // 既存データ削除
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'entries;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'category_sets;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tags;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tag_sets;');
 
 // 設定を戻す
 foreach ($setting_backups as $key => $value) {

@@ -66,6 +66,9 @@
                                 <?php if (!empty($_view['categories'])) : ?>
                                 <th class="text-nowrap d-none d-md-table-cell">カテゴリー</th>
                                 <?php endif ?>
+                                <?php if (!empty($_view['tags'])) : ?>
+                                <th class="text-nowrap d-none d-md-table-cell">タグ</th>
+                                <?php endif ?>
                                 <th class="text-nowrap">作業</th>
                             </tr>
                         </thead>
@@ -81,6 +84,9 @@
                                 <th class="text-nowrap">公開</th>
                                 <?php if (!empty($_view['categories'])) : ?>
                                 <th class="text-nowrap d-none d-md-table-cell">カテゴリー</th>
+                                <?php endif ?>
+                                <?php if (!empty($_view['tags'])) : ?>
+                                <th class="text-nowrap d-none d-md-table-cell">タグ</th>
                                 <?php endif ?>
                                 <th class="text-nowrap">作業</th>
                             </tr>
@@ -109,6 +115,13 @@
                                 <td class="d-none d-md-table-cell">
                                     <?php foreach ($entry['category_sets'] as $category_sets) : ?>
                                     <div class="text-nowrap"><?php h($category_sets['category_name']) ?></div>
+                                    <?php endforeach ?>
+                                </td>
+                                <?php endif ?>
+                                <?php if (!empty($_view['tags'])) : ?>
+                                <td class="d-none d-md-table-cell">
+                                    <?php foreach ($entry['tag_sets'] ?? [] as $tag_sets) : ?>
+                                    <div class="text-nowrap"><?php h($tag_sets['tag_name']) ?></div>
                                     <?php endforeach ?>
                                 </td>
                                 <?php endif ?>

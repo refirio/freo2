@@ -77,6 +77,12 @@ function select_entries($queries, $options = [])
                 'entry_id', null
             );
 
+            // タグを取得（タグの並び順）
+            $tags = app_dataset(
+                'tag_sets.entry_id', $id_columns,
+                'entry_id', null
+            );
+
             // 関連するデータを結合
             for ($i = 0; $i < count($results); $i++) {
                 if (!isset($fields[$results[$i]['id']])) {
@@ -88,9 +94,13 @@ function select_entries($queries, $options = [])
                 if (!isset($attributes[$results[$i]['id']])) {
                     $attributes[$results[$i]['id']] = [];
                 }
+                if (!isset($tags[$results[$i]['id']])) {
+                    $tags[$results[$i]['id']] = [];
+                }
                 $results[$i]['field_sets']     = $fields[$results[$i]['id']];
                 $results[$i]['category_sets']  = $categories[$results[$i]['id']];
                 $results[$i]['attribute_sets'] = $attributes[$results[$i]['id']];
+                $results[$i]['tag_sets']       = $tags[$results[$i]['id']];
             }
         }
     }
@@ -113,6 +123,7 @@ function insert_entries($queries, $options = [])
         'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : [],
         'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : [],
         'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
         'files'          => isset($options['files'])          ? $options['files']          : [],
         'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
     ];
@@ -161,6 +172,11 @@ function insert_entries($queries, $options = [])
         model('set_attribute_entries', $entry_id, $options['attribute_sets']);
     }
 
+    if (isset($options['tag_sets'])) {
+        // 関連するタグを更新（渡されたときだけ）
+        model('set_tag_entries', $entry_id, $options['tag_sets']);
+    }
+
     if (!empty($options['files'])) {
         // 関連するファイルを更新
         model('set_file_entries', $entry_id, $options['files'], $options['picture_files']);
@@ -185,6 +201,7 @@ function update_entries($queries, $options = [])
         'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : [],
         'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : [],
         'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
         'files'          => isset($options['files'])          ? $options['files']          : [],
         'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
     ];
@@ -226,6 +243,11 @@ function update_entries($queries, $options = [])
         model('set_attribute_entries', $id, $options['attribute_sets']);
     }
 
+    if (isset($options['tag_sets']) && $id) {
+        // 関連するタグを更新（渡されたときだけ。カテゴリーなどと違い、渡さなければ今のタグを残す）
+        model('set_tag_entries', $id, $options['tag_sets']);
+    }
+
     if (!empty($options['files'])) {
         // 関連するファイルを更新
         model('set_file_entries', $id, $options['files'], $options['picture_files']);
@@ -250,6 +272,7 @@ function delete_entries($queries, $options = [])
         'field'      => isset($options['field'])      ? $options['field']      : true,
         'category'   => isset($options['category'])   ? $options['category']   : true,
         'attribute'  => isset($options['attribute'])  ? $options['attribute']  : true,
+        'tag'        => isset($options['tag'])        ? $options['tag']        : true,
         'file'       => isset($options['file'])       ? $options['file']       : true,
     ];
 
@@ -326,6 +349,16 @@ function delete_entries($queries, $options = [])
     if ($options['attribute'] === true && !empty($ids)) {
         // 関連する属性を削除
         $resource = model('delete_attribute_sets', [
+            'where' => 'entry_id IN(' . implode(',', array_map('db_escape', $ids)) . ')',
+        ]);
+        if (!$resource) {
+            return $resource;
+        }
+    }
+
+    if ($options['tag'] === true && !empty($ids)) {
+        // 関連するタグを削除
+        $resource = model('delete_tag_sets', [
             'where' => 'entry_id IN(' . implode(',', array_map('db_escape', $ids)) . ')',
         ]);
         if (!$resource) {
@@ -728,6 +761,22 @@ function filter_entries($queries, $options = [])
             }
         }
 
+        // タグを取得（どれかのタグが付いたもの。JOIN せずに EXISTS で探す）
+        if (isset($queries['tag_sets'])) {
+            if (is_array($queries['tag_sets'])) {
+                $tag_ids = [];
+                foreach ($queries['tag_sets'] as $tag_set) {
+                    if (is_scalar($tag_set) && preg_match('/^\d+$/', (string)$tag_set) && !in_array(intval($tag_set), $tag_ids, true)) {
+                        $tag_ids[] = intval($tag_set);
+                        $pagers[]  = 'tag_sets[]=' . intval($tag_set);
+                    }
+                }
+                if (!empty($tag_ids)) {
+                    $wheres[] = 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'tag_sets AS tag_sets WHERE tag_sets.entry_id = entries.id AND tag_sets.tag_id IN(' . implode(',', $tag_ids) . '))';
+                }
+            }
+        }
+
         // 年月を取得
         if (isset($queries['archive'])) {
             if ($queries['archive'] !== '') {
@@ -849,6 +898,51 @@ function set_category_entries($entry_id, $category_sets)
             'values' => [
                 'category_id' => $category_id,
                 'entry_id'    => $entry_id,
+            ],
+        ]);
+        if (!$resource) {
+            error('データを登録できません。');
+        }
+    }
+}
+
+/**
+ * 関連するタグを更新
+ *
+ * 渡したタグで置き換える（同じタグは1つにまとめ、数字でない値は使わない）
+ *
+ * @param int   $entry_id
+ * @param array $tag_sets
+ *
+ * @return void
+ */
+function set_tag_entries($entry_id, $tag_sets)
+{
+    // 古いデータを削除
+    $resource = model('delete_tag_sets', [
+        'where' => [
+            'entry_id = :id',
+            [
+                'id' => $entry_id,
+            ],
+        ],
+    ]);
+    if (!$resource) {
+        error('データを削除できません。');
+    }
+
+    // 新しいデータを登録
+    $tag_ids = [];
+    foreach ((array)$tag_sets as $tag_id) {
+        if (!is_scalar($tag_id) || !preg_match('/^\d+$/', (string)$tag_id) || intval($tag_id) === 0 || in_array(intval($tag_id), $tag_ids, true)) {
+            continue;
+        }
+        $tag_ids[] = intval($tag_id);
+
+        $resource = model('insert_tag_sets', [
+            'values' => [
+                'tag_id'   => intval($tag_id),
+                'entry_id' => $entry_id,
             ],
         ]);
         if (!$resource) {
@@ -1211,5 +1305,6 @@ function default_entries()
         'field_sets'     => [],
         'category_sets'  => [],
         'attribute_sets' => [],
+        'tag_sets'       => [],
     ];
 }

@@ -17,7 +17,18 @@
                     <label class="me-3"><input type="checkbox" name="types[]" value="<?php t($type_code) ?>" class="form-check-input"<?php in_array($type_code, $_GET['types'], true) ? e(' checked="checked"') : '' ?>> <?php h($search_type['name']) ?></label>
                     <?php endforeach ?>
                 </div>
-                <small class="form-text text-secondary">選ばなければ、すべてを対象にします。</small>
+                <small class="form-text text-secondary">選択すると、その対象で絞り込んで検索します。</small>
+            </div>
+            <?php endif ?>
+            <?php if (!empty($_view['tags'])) : ?>
+            <div class="form-group mb-2">
+                <label>タグ</label>
+                <div class="overflow-y-auto border rounded px-2 py-1" style="max-height: 10rem;">
+                    <?php foreach ($_view['tags'] as $tag) : ?>
+                    <label class="me-3"><input type="checkbox" name="tags[]" value="<?php t($tag['code']) ?>" class="form-check-input"<?php in_array($tag['code'], $_GET['tags'], true) ? e(' checked="checked"') : '' ?>> <?php h($tag['name']) ?></label>
+                    <?php endforeach ?>
+                </div>
+                <small class="form-text text-secondary">選択すると、そのタグで絞り込んで検索します。</small>
             </div>
             <?php endif ?>
             <div class="form-group mb-2">

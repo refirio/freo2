@@ -131,7 +131,7 @@ if (!empty($_SESSION['auth']['user']['id'])) {
         } elseif ($GLOBALS['authority']['power'] == 1) {
             // 閲覧者
             if (preg_match('/^(admin)$/', $_REQUEST['_mode'])) {
-                if (preg_match('/^(attribute|category|entry|export|field|file|log|media|menu|page|plugin|setting|theme|update|user|version|widget)(_|$)/', $_REQUEST['_work'])) {
+                if (preg_match('/^(attribute|category|entry|export|field|file|log|media|menu|page|plugin|setting|tag|theme|update|user|version|widget)(_|$)/', $_REQUEST['_work'])) {
                     error('不正なアクセスです。');
                 }
             }

@@ -13,6 +13,10 @@
                     <dt>カテゴリー</dt>
                         <dd><?php h(implode('、', $_view['preview']['categories'])) ?></dd>
                     <?php endif ?>
+                    <?php if (!empty($_view['preview']['tags'])) : ?>
+                    <dt>タグ</dt>
+                        <dd><?php h(implode('、', $_view['preview']['tags'])) ?></dd>
+                    <?php endif ?>
                     <dt>公開</dt>
                         <dd><?php h($GLOBALS['config']['option']['entry']['public'][$_view['entry']['public']] ?? $_view['entry']['public']) ?></dd>
                     <?php if ($_view['entry']['public'] !== 'none' && !empty($_view['entry']['public_begin'])) : ?>

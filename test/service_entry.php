@@ -17,6 +17,8 @@ model('categories.php');
 model('category_sets.php');
 model('attributes.php');
 model('attribute_sets.php');
+model('tags.php');
+model('tag_sets.php');
 model('logs.php');
 model('types.php');
 service('entry.php');
@@ -37,6 +39,8 @@ db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'entries;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attributes;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attribute_sets;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'logs;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tags;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tag_sets;');
 
 // 公開範囲の確認用データ（登録順に取得されるため、この順序が取得結果の順序になる）
 $data_entries = [
@@ -843,17 +847,38 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('list url (archive)', service_entry_list_url(null, '2026-10'), '/entry/archive/2026-10/');
     test_equals('list url (archive page 1)', service_entry_list_url(null, '2026-10', 1), '/entry/archive/2026-10/');
     test_equals('list url (both)', service_entry_list_url('news', '2026-10'), '/entry/category/news/');
+    test_equals('list url (tag)', service_entry_list_url(null, null, 1, 'php'), '/entry/tag/php/');
+    test_equals('list url (tag page)', service_entry_list_url(null, null, 2, 'php'), '/entry/tag/php/page/2/');
+    test_equals('list url (category and tag)', service_entry_list_url('news', null, 1, 'php'), '/entry/category/news/');
+}
+
+// 公開側のタグのリンク先のテスト
+{
+    $tag_entry = [
+        'type_code' => 'entry',
+        'tag_sets'  => [
+            ['tag_code' => 'php', 'tag_name' => 'PHP'],
+        ],
+    ];
+
+    // 結果（エントリーはエントリーの一覧、ほかの型は検索）
+    test_equals('tag urls (entry)', service_entry_tag_urls($tag_entry)['tag_sets'][0]['url'], '/entry/tag/php/');
+    test_equals('tag urls (page)', service_entry_tag_urls(['type_code' => 'page'] + $tag_entry)['tag_sets'][0]['url'], '/search?tags[]=php');
+    test_equals('tag urls (none)', service_entry_tag_urls(['type_code' => 'entry', 'tag_sets' => []]), ['type_code' => 'entry', 'tag_sets' => []]);
 }
 
 // 公開側のエントリー一覧のパスの解析テスト
 {
     // 結果（末尾のスラッシュの有無に関係なく解析する）
-    test_equals('list parse (empty)', service_entry_list_parse([]), ['category' => null, 'archive' => null, 'page' => 1]);
-    test_equals('list parse (slash)', service_entry_list_parse(['']), ['category' => null, 'archive' => null, 'page' => 1]);
-    test_equals('list parse (page)', service_entry_list_parse(['page', '2', '']), ['category' => null, 'archive' => null, 'page' => 2]);
-    test_equals('list parse (category)', service_entry_list_parse(['category', 'news', '']), ['category' => 'news', 'archive' => null, 'page' => 1]);
-    test_equals('list parse (category page)', service_entry_list_parse(['category', 'news', 'page', '3']), ['category' => 'news', 'archive' => null, 'page' => 3]);
-    test_equals('list parse (archive)', service_entry_list_parse(['archive', '2026-10', '']), ['category' => null, 'archive' => '2026-10', 'page' => 1]);
+    test_equals('list parse (empty)', service_entry_list_parse([]), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list parse (slash)', service_entry_list_parse(['']), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list parse (page)', service_entry_list_parse(['page', '2', '']), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 2]);
+    test_equals('list parse (category)', service_entry_list_parse(['category', 'news', '']), ['category' => 'news', 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list parse (category page)', service_entry_list_parse(['category', 'news', 'page', '3']), ['category' => 'news', 'archive' => null, 'tag' => null, 'page' => 3]);
+    test_equals('list parse (archive)', service_entry_list_parse(['archive', '2026-10', '']), ['category' => null, 'archive' => '2026-10', 'tag' => null, 'page' => 1]);
+    test_equals('list parse (tag)', service_entry_list_parse(['tag', 'php', 'page', '2', '']), ['category' => null, 'archive' => null, 'tag' => 'php', 'page' => 2]);
+    test_equals('list parse (tag only)', service_entry_list_parse(['tag', '']), null);
+    test_equals('list parse (category and tag)', service_entry_list_parse(['category', 'news', 'tag', 'php']), null);
 
     // 結果（形が正しくなければ null）
     test_equals('list parse (unknown)', service_entry_list_parse(['foo']), null);
@@ -884,13 +909,13 @@ $inserted_id = intval($entries[0]['id']);
     ]), 'id', 'code');
 
     // 結果（カテゴリー1つ・年月・ページはパスで表せる。カテゴリーはコードにする）
-    test_equals('list filter (empty)', service_entry_list_filter([]), ['category' => null, 'archive' => null, 'page' => 1]);
-    test_equals('list filter (page)', service_entry_list_filter(['page' => '2']), ['category' => null, 'archive' => null, 'page' => 2]);
-    test_equals('list filter (page int)', service_entry_list_filter(['page' => 2]), ['category' => null, 'archive' => null, 'page' => 2]);
-    test_equals('list filter (category)', service_entry_list_filter(['category_sets' => [$list_categories['test_list_entry']], 'page' => '3']), ['category' => 'test_list_entry', 'archive' => null, 'page' => 3]);
-    test_equals('list filter (archive)', service_entry_list_filter(['archive' => '2026-10']), ['category' => null, 'archive' => '2026-10', 'page' => 1]);
-    test_equals('list filter (empty values)', service_entry_list_filter(['category_sets' => [], 'archive' => '', 'keyword' => '']), ['category' => null, 'archive' => null, 'page' => 1]);
-    test_equals('list filter (other key)', service_entry_list_filter(['test' => 'start', 'archive' => '2026-10']), ['category' => null, 'archive' => '2026-10', 'page' => 1]);
+    test_equals('list filter (empty)', service_entry_list_filter([]), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list filter (page)', service_entry_list_filter(['page' => '2']), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 2]);
+    test_equals('list filter (page int)', service_entry_list_filter(['page' => 2]), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 2]);
+    test_equals('list filter (category)', service_entry_list_filter(['category_sets' => [$list_categories['test_list_entry']], 'page' => '3']), ['category' => 'test_list_entry', 'archive' => null, 'tag' => null, 'page' => 3]);
+    test_equals('list filter (archive)', service_entry_list_filter(['archive' => '2026-10']), ['category' => null, 'archive' => '2026-10', 'tag' => null, 'page' => 1]);
+    test_equals('list filter (empty values)', service_entry_list_filter(['category_sets' => [], 'archive' => '', 'keyword' => '']), ['category' => null, 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list filter (other key)', service_entry_list_filter(['test' => 'start', 'archive' => '2026-10']), ['category' => null, 'archive' => '2026-10', 'tag' => null, 'page' => 1]);
 
     // 結果（パスで表せない絞り込みは null）
     test_equals('list filter (categories)', service_entry_list_filter(['category_sets' => [$list_categories['test_list_entry'], $list_categories['test_list_entry']]]), null);
@@ -906,6 +931,27 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('list filter (keyword)', service_entry_list_filter(['keyword' => 'a']), null);
     test_equals('list filter (title)', service_entry_list_filter(['title' => 'a', 'page' => '2']), null);
     test_equals('list filter (field_sets)', service_entry_list_filter(['field_sets' => ['1']]), null);
+    test_equals('list filter (datetime_begin)', service_entry_list_filter(['datetime_begin' => '2026-11-01', 'page' => '2']), null);
+
+    // データ（タグ）
+    model('insert_tags', [
+        'values' => [
+            'code' => 'test_list_tag',
+            'name' => '一覧のタグ',
+            'sort' => 1,
+        ],
+    ]);
+    $list_tag = intval(db_last_insert_id());
+
+    // 結果（タグ1つはパスで表せる。タグはコードにする）
+    test_equals('list filter (tag)', service_entry_list_filter(['tag_sets' => [$list_tag], 'page' => '2']), ['category' => null, 'archive' => null, 'tag' => 'test_list_tag', 'page' => 2]);
+
+    // 結果（タグを2つ、ほかの絞り込みとの組み合わせ、無いタグは null）
+    test_equals('list filter (tags)', service_entry_list_filter(['tag_sets' => [$list_tag, $list_tag]]), null);
+    test_equals('list filter (tag and archive)', service_entry_list_filter(['tag_sets' => [$list_tag], 'archive' => '2026-10']), null);
+    test_equals('list filter (tag and category)', service_entry_list_filter(['tag_sets' => [$list_tag], 'category_sets' => [$list_categories['test_list_entry']]]), null);
+    test_equals('list filter (tag not found)', service_entry_list_filter(['tag_sets' => [0]]), null);
+    test_equals('list filter (tag string)', service_entry_list_filter(['tag_sets' => 'abc']), null);
 }
 
 // パスワード認証テスト
@@ -1000,6 +1046,82 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('file name no extension', service_entry_file_name('photo'), null);
 }
 
+// タグの登録・更新テスト（サービスがオプションを受け渡すこと）
+{
+    // データ
+    model('insert_tags', [
+        'values' => [
+            'code' => 'service_tag1',
+            'name' => 'サービスのタグ1',
+            'sort' => 1,
+        ],
+    ]);
+    $service_tag1 = intval(db_last_insert_id());
+    model('insert_tags', [
+        'values' => [
+            'code' => 'service_tag2',
+            'name' => 'サービスのタグ2',
+            'sort' => 2,
+        ],
+    ]);
+    $service_tag2 = intval(db_last_insert_id());
+
+    // 登録
+    service_entry_insert([
+        'values' => test_entry_values([
+            'code' => 'service_tag_entry',
+        ]),
+    ], [
+        'tag_sets' => [$service_tag1, $service_tag2],
+    ]);
+    $service_tag_entry = service_entry_inserted_id(1, 'service_tag_entry');
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . intval($service_tag_entry),
+    ]);
+    test_equals('service insert tag_sets', count($tag_sets), 2);
+
+    // 更新（渡したタグで置き換える）
+    service_entry_update([
+        'set'   => [
+            'title' => 'タグを変えた',
+        ],
+        'where' => 'id = ' . intval($service_tag_entry),
+    ], [
+        'id'       => $service_tag_entry,
+        'tag_sets' => [$service_tag2],
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . intval($service_tag_entry),
+    ]);
+    test_equals('service update tag_sets', array_map('intval', array_column($tag_sets, 'tag_id')), [$service_tag2]);
+
+    // 更新（渡さなければ、今のタグを残す）
+    service_entry_update([
+        'set'   => [
+            'title' => 'タグはそのまま',
+        ],
+        'where' => 'id = ' . intval($service_tag_entry),
+    ], [
+        'id' => $service_tag_entry,
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . intval($service_tag_entry),
+    ]);
+    test_equals('service update tag_sets (not given)', count($tag_sets), 1);
+}
+
+// 選んでいるIDの一覧のテスト
+{
+    // 結果（送信した値は文字列に、ひも付けの行はキーの値を取り出す。配列・キーの無い行は使わない）
+    test_equals('set ids (values)', service_entry_set_ids(['1', 2], 'tag_id'), ['1', '2']);
+    test_equals('set ids (rows)', service_entry_set_ids([['tag_id' => 3, 'tag_name' => 'a'], ['tag_id' => '4']], 'tag_id'), ['3', '4']);
+    test_equals('set ids (invalid)', service_entry_set_ids([['other' => 1], null], 'tag_id'), []);
+    test_equals('set ids (not array)', service_entry_set_ids(null, 'tag_id'), []);
+}
+
 // 入力画面の確認に表示する内容のテスト
 {
     // データ（ブラウザから流したときの、本物のアップロードを退避する）
@@ -1044,6 +1166,16 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('preview pictures none', $preview['pictures'], []);
     test_equals('preview thumbnail none', $preview['thumbnail'], null);
     test_equals('preview files none', $preview['files'], []);
+    test_equals('preview tags none', $preview['tags'], []);
+
+    // 確認（タグ。送信した値でも、保存済みのひも付けの行でも、選んだものの名前をタグの並び順で返す）
+    $preview_tags = [
+        ['id' => 5, 'name' => 'タグ5'],
+        ['id' => 4, 'name' => 'タグ4'],
+        ['id' => 6, 'name' => 'タグ6'],
+    ];
+    test_equals('preview tags', service_entry_preview(['tag_sets' => ['4', '5']] + $preview_entry, $preview_type, [], [], [], $preview_tags)['tags'], ['タグ5', 'タグ4']);
+    test_equals('preview tags (rows)', service_entry_preview(['tag_sets' => [['tag_id' => 6, 'tag_name' => 'タグ6']]] + $preview_entry, $preview_type, [], [], [], $preview_tags)['tags'], ['タグ6']);
 
     // 結果（登録できない内容なら、検証の警告を返す）
     $preview = service_entry_preview(['title' => ''] + $preview_entry, $preview_type, [], [], []);
@@ -1195,6 +1327,8 @@ db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'entries;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attributes;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attribute_sets;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'logs;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tags;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tag_sets;');
 
 // コードカバレッジの記録を終了
 if (!isset($_GET['_test'])) {

@@ -11,6 +11,7 @@ $GLOBALS['string'] = [
     'heading_comment_form'   => 'コメント投稿',
     'heading_category_list'  => 'カテゴリー',
     'heading_archive_list'   => 'アーカイブ',
+    'heading_tag_list'       => 'タグ',
     'heading_search'         => '検索',
     'heading_search_result'  => '検索結果',
     'heading_auth'           => 'ログイン',

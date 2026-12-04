@@ -15,6 +15,14 @@
         </div>
         <?php endif ?>
 
+        <?php if (!empty($entry['tag_sets'])) : ?>
+        <div class="tag mb-4">
+            <?php foreach ($entry['tag_sets'] as $tag_sets) : ?>
+            <a href="<?php t(MAIN_FILE . $tag_sets['url']) ?>" class="badge rounded-pill text-dark bg-light border text-decoration-none"><?php h($tag_sets['tag_name']) ?></a>
+            <?php endforeach ?>
+        </div>
+        <?php endif ?>
+
         <div class="text mb-4">
             <?php if (!empty($entry['thumbnail'])) : ?>
             <p class="mt-1"><img src="<?php t(app_file_url('entry', $entry['id'], $entry['thumbnail'])) ?>" alt="" class="img-fluid rounded"></p>
@@ -44,6 +52,17 @@
             <li><a href="<?php t(MAIN_FILE) ?>/entry/" class="selected"><?php h($GLOBALS['string']['text_category_all']) ?></a></li>
             <?php foreach ($_view['categories'] as $category) : ?>
             <li><a href="<?php t(MAIN_FILE . $category['url']) ?>"><?php h($category['name']) ?></a></li>
+            <?php endforeach ?>
+        </ul>
+    </div>
+    <?php endif ?>
+
+    <?php if (!empty($_view['tags'])) : ?>
+    <div id="tag">
+        <h3 class="h4 mb-3"><?php h($GLOBALS['string']['heading_tag_list']) ?></h3>
+        <ul>
+            <?php foreach ($_view['tags'] as $tag) : ?>
+            <li><a href="<?php t(MAIN_FILE . $tag['url']) ?>"><?php h($tag['name']) ?></a></li>
             <?php endforeach ?>
         </ul>
     </div>

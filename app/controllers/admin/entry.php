@@ -63,5 +63,11 @@ $_view['categories'] = model('select_categories', [
     'associate' => true,
 ]);
 
+// タグを取得
+$_view['tags'] = model('select_tags', [
+    'select' => 'tags.id',
+    'limit'  => 1,
+]);
+
 // タイトル
 $_view['title'] = 'エントリー管理';

@@ -12,6 +12,18 @@
         </div>
         <?php endif ?>
 
+        <?php if (!empty($_view['entry']['tag_sets'])) : ?>
+        <div class="tag mb-4">
+            <?php foreach ($_view['entry']['tag_sets'] as $tag_sets) : ?>
+            <?php if ($tag_sets['url'] === null) : ?>
+            <span class="badge rounded-pill text-dark bg-light border"><?php h($tag_sets['tag_name']) ?></span>
+            <?php else : ?>
+            <a href="<?php t(MAIN_FILE . $tag_sets['url']) ?>" class="badge rounded-pill text-dark bg-light border text-decoration-none"><?php h($tag_sets['tag_name']) ?></a>
+            <?php endif ?>
+            <?php endforeach ?>
+        </div>
+        <?php endif ?>
+
         <?php if (!empty($_view['entry']['pictures']) && !empty($_view['entry']['thumbnail'])) : ?>
         <div class="images">
             <div class="image my-3"><a href="<?php t(MAIN_FILE) ?>/file/page/<?php t($_view['entry']['code']) ?>"><img src="<?php t(app_file_url('entry', $_view['entry']['id'], $_view['entry']['thumbnail'])) ?>" alt="" class="img-fluid rounded"></a></div>

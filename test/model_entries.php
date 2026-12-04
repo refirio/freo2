@@ -24,6 +24,8 @@ model('categories.php');
 model('category_sets.php');
 model('attributes.php');
 model('attribute_sets.php');
+model('tags.php');
+model('tag_sets.php');
 service_storage_init();
 
 // 前回の実行で残ったファイルを削除
@@ -39,6 +41,8 @@ db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'categories;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'category_sets;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attributes;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attribute_sets;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tags;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tag_sets;');
 
 // 正常データ（管理画面のエントリー登録フォームからの送信を想定）
 $data_entry = [
@@ -1794,6 +1798,176 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     test_equals('filter entries db datetime_begin', $filter_codes(['datetime_begin' => '2026-11-30 23:59']), ['filter_number', 'filter_spring']);
 }
 
+// タグのテスト
+{
+    // データ（タグを3つ。並び順は登録と逆）
+    $tag_ids = [];
+    foreach (['tag_c' => 3, 'tag_b' => 2, 'tag_a' => 1] as $code => $sort) {
+        model('insert_tags', [
+            'values' => [
+                'code' => $code,
+                'name' => $code,
+                'sort' => $sort,
+            ],
+        ]);
+        $tag_ids[$code] = intval(db_last_insert_id());
+    }
+
+    $tag_entry = [
+        'type_id'      => 1,
+        'public'       => 'all',
+        'public_begin' => null,
+        'public_end'   => null,
+        'password'     => null,
+        'datetime'     => '2026-12-01 00:00:00',
+        'code'         => 'tag_entry',
+        'title'        => 'タグの記事',
+        'text'         => null,
+        'text_type'    => 'textarea',
+        'comment'      => 'closed',
+    ];
+
+    // 登録（同じタグ・数字でない値・0 は使わない）
+    $tag_entry_id = test_entry_insert($tag_entry, [
+        'tag_sets' => [$tag_ids['tag_c'], (string)$tag_ids['tag_a'], $tag_ids['tag_a'], 'x', 0, ['1']],
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where'    => 'entry_id = ' . $tag_entry_id,
+        'order_by' => 'tag_id',
+    ]);
+    test_equals('insert entries tag_sets', array_map('intval', array_column($tag_sets, 'tag_id')), [$tag_ids['tag_c'], $tag_ids['tag_a']]);
+
+    // 取得（関連データの tag_sets は、タグの並び順で、コードと名前が付く）
+    $entries = model('select_entries', [
+        'where' => 'entries.id = ' . $tag_entry_id,
+    ], [
+        'associate' => true,
+    ]);
+    test_equals('select entries tag_sets', array_column($entries[0]['tag_sets'], 'tag_code'), ['tag_a', 'tag_c']);
+
+    // 更新（tag_sets を渡さなければ、今のタグを残す）
+    model('update_entries', [
+        'set'   => [
+            'title' => 'タグの記事2',
+        ],
+        'where' => 'id = ' . $tag_entry_id,
+    ], [
+        'id' => $tag_entry_id,
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . $tag_entry_id,
+    ]);
+    test_equals('update entries tag_sets (not given)', count($tag_sets), 2);
+
+    // 更新（渡せば置き換える）
+    model('update_entries', [
+        'set'   => [
+            'title' => 'タグの記事3',
+        ],
+        'where' => 'id = ' . $tag_entry_id,
+    ], [
+        'id'       => $tag_entry_id,
+        'tag_sets' => [$tag_ids['tag_b']],
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . $tag_entry_id,
+    ]);
+    test_equals('update entries tag_sets', array_map('intval', array_column($tag_sets, 'tag_id')), [$tag_ids['tag_b']]);
+
+    // 更新（空の配列なら、すべて外す）
+    model('update_entries', [
+        'set'   => [
+            'title' => 'タグの記事4',
+        ],
+        'where' => 'id = ' . $tag_entry_id,
+    ], [
+        'id'       => $tag_entry_id,
+        'tag_sets' => [],
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . $tag_entry_id,
+    ]);
+    test_equals('update entries tag_sets (empty)', count($tag_sets), 0);
+
+    // 絞り込み（どれかのタグが付いたもの）
+    $tag_entry2 = $tag_entry;
+    $tag_entry2['code'] = 'tag_entry2';
+    $tag_entry2_id = test_entry_insert($tag_entry2, [
+        'tag_sets' => [$tag_ids['tag_a']],
+    ]);
+    model('update_entries', [
+        'set'   => [
+            'title' => 'タグの記事5',
+        ],
+        'where' => 'id = ' . $tag_entry_id,
+    ], [
+        'id'       => $tag_entry_id,
+        'tag_sets' => [$tag_ids['tag_b'], $tag_ids['tag_c']],
+    ]);
+
+    $tag_codes = function ($tag_sets) {
+        $filter = model('filter_entries', [
+            'tag_sets' => $tag_sets,
+        ], [
+            'associate' => true,
+        ]);
+        $entries = model('select_entries', [
+            'where'    => 'entries.code LIKE ' . db_escape('tag!_entry%') . ' ESCAPE ' . db_escape('!') . ($filter['where'] !== '' ? ' AND ' . $filter['where'] : ''),
+            'order_by' => 'entries.id',
+        ], [
+            'associate' => true,
+        ]);
+
+        return array_column($entries, 'code');
+    };
+
+    test_equals('filter entries tag_sets', $tag_codes([$tag_ids['tag_a']]), ['tag_entry2']);
+    test_equals('filter entries tag_sets (or)', $tag_codes([$tag_ids['tag_a'], $tag_ids['tag_c']]), ['tag_entry', 'tag_entry2']);
+    test_equals('filter entries tag_sets (no match)', $tag_codes([999999]), []);
+
+    // 絞り込み（条件の形と、不正な値は使わないこと）
+    $filter = model('filter_entries', [
+        'tag_sets' => [$tag_ids['tag_a'], 'x', ['1'], $tag_ids['tag_a']],
+    ], [
+        'associate' => true,
+    ]);
+    test_contains('filter entries tag_sets exists', $filter['where'], 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'tag_sets AS tag_sets WHERE tag_sets.entry_id = entries.id AND tag_sets.tag_id IN(' . $tag_ids['tag_a'] . '))');
+    test_equals('filter entries tag_sets pager', $filter['pager'], 'tag_sets[]=' . $tag_ids['tag_a']);
+
+    $filter = model('filter_entries', [
+        'tag_sets' => ['x'],
+    ], [
+        'associate' => true,
+    ]);
+    test_equals('filter entries tag_sets (invalid)', $filter['where'], '');
+
+    // 削除（タグのひも付けも消える）
+    model('delete_entries', [
+        'where' => 'id = ' . $tag_entry_id,
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . $tag_entry_id,
+    ]);
+    test_equals('delete entries tag_sets', count($tag_sets), 0);
+
+    // 削除（tag を false にすると残す）
+    model('delete_entries', [
+        'where' => 'id = ' . $tag_entry2_id,
+    ], [
+        'tag' => false,
+    ]);
+
+    $tag_sets = model('select_tag_sets', [
+        'where' => 'entry_id = ' . $tag_entry2_id,
+    ]);
+    test_equals('delete entries tag_sets (keep)', count($tag_sets), 1);
+}
+
 // 表示用データ作成テスト
 {
     // 確認（入力欄は分までなので、秒を落とす）
@@ -1833,6 +2007,8 @@ db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'categories;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'category_sets;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attributes;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'attribute_sets;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tags;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'tag_sets;');
 
 // テストで作成したファイルを削除
 directory_rmdir($file_directory);

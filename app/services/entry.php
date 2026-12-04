@@ -136,21 +136,24 @@ function service_entry_search_types()
 /**
  * 公開側のエントリー一覧のURLを取得
  *
- * /entry/、/entry/category/<コード>/、/entry/archive/<年月>/ のいずれかで、2ページ目以降は page/<ページ>/ を付ける
+ * /entry/、/entry/category/<コード>/、/entry/archive/<年月>/、/entry/tag/<コード>/ のいずれかで、2ページ目以降は page/<ページ>/ を付ける
  *
  * @param string|null $category
  * @param string|null $archive
  * @param int         $page
+ * @param string|null $tag
  *
  * @return string
  */
-function service_entry_list_url($category = null, $archive = null, $page = 1)
+function service_entry_list_url($category = null, $archive = null, $page = 1, $tag = null)
 {
     $url = '/entry/';
     if ($category !== null) {
         $url .= 'category/' . rawurlencode($category) . '/';
     } elseif ($archive !== null) {
         $url .= 'archive/' . rawurlencode($archive) . '/';
+    } elseif ($tag !== null) {
+        $url .= 'tag/' . rawurlencode($tag) . '/';
     }
     if ($page > 1) {
         $url .= 'page/' . intval($page) . '/';
@@ -160,13 +163,41 @@ function service_entry_list_url($category = null, $archive = null, $page = 1)
 }
 
 /**
+ * 公開側のタグのリンク先を付ける
+ *
+ * エントリーのタグはエントリーの一覧（/entry/tag/<コード>/）へ、ほかの型のタグは型をまたいだ検索（/search?tags[]=<コード>）へ。tag_sets の各行に url を足す。ZIPファイルにHTMLを出力するときは検索が動かないので、ほかの型のタグの url は null にする
+ *
+ * @param array $entry select_entries() の associate で取得したエントリー
+ *
+ * @return array
+ */
+function service_entry_tag_urls($entry)
+{
+    if (empty($entry['tag_sets']) || !is_array($entry['tag_sets'])) {
+        return $entry;
+    }
+
+    foreach ($entry['tag_sets'] as $index => $tag_set) {
+        if (isset($entry['type_code']) && $entry['type_code'] === 'entry') {
+            $entry['tag_sets'][$index]['url'] = service_entry_list_url(null, null, 1, $tag_set['tag_code']);
+        } elseif (app_export()) {
+            $entry['tag_sets'][$index]['url'] = null;
+        } else {
+            $entry['tag_sets'][$index]['url'] = '/search?tags[]=' . rawurlencode($tag_set['tag_code']);
+        }
+    }
+
+    return $entry;
+}
+
+/**
  * 公開側のエントリー一覧のパスを解析
  *
  * $_params のうち mode より後ろを受け取り、絞り込み条件を返す。形が正しくなければ null を返す
  *
  * @param array $params
  *
- * @return array|null ['category' => コード, 'archive' => 年月, 'page' => ページ]
+ * @return array|null ['category' => コード, 'archive' => 年月, 'tag' => コード, 'page' => ページ]
  */
 function service_entry_list_parse($params)
 {
@@ -178,6 +209,7 @@ function service_entry_list_parse($params)
     $results = [
         'category' => null,
         'archive'  => null,
+        'tag'      => null,
         'page'     => 1,
     ];
 
@@ -186,6 +218,9 @@ function service_entry_list_parse($params)
         $params = array_slice($params, 2);
     } elseif (isset($params[0], $params[1]) && $params[0] === 'archive' && preg_match('/^\d{4}-\d{2}$/', $params[1])) {
         $results['archive'] = $params[1];
+        $params = array_slice($params, 2);
+    } elseif (isset($params[0], $params[1]) && $params[0] === 'tag') {
+        $results['tag'] = $params[1];
         $params = array_slice($params, 2);
     }
     if (isset($params[0], $params[1]) && $params[0] === 'page' && preg_match('/^[1-9]\d*$/', $params[1])) {
@@ -202,15 +237,15 @@ function service_entry_list_parse($params)
 /**
  * 公開側のエントリー一覧の絞り込み条件を、パスで表せる形に変換
  *
- * カテゴリー1つ・年月・ページだけで絞り込んでいるときに条件を返し、パスで表せない絞り込み（複数のカテゴリー、カテゴリーと年月の組み合わせ、キーワードなど）があれば null を返す
+ * カテゴリー1つ・年月・タグ1つ・ページだけで絞り込んでいるときに条件を返し、パスで表せない絞り込み（複数のカテゴリー・タグ、カテゴリー・年月・タグの組み合わせ、キーワードなど）があれば null を返す
  *
  * @param array $queries
  *
- * @return array|null ['category' => コード, 'archive' => 年月, 'page' => ページ]
+ * @return array|null ['category' => コード, 'archive' => 年月, 'tag' => コード, 'page' => ページ]
  */
 function service_entry_list_filter($queries)
 {
-    foreach (['type_id', 'public', 'datetime', 'title', 'text', 'field_sets', 'keyword'] as $key) {
+    foreach (['type_id', 'public', 'datetime', 'datetime_begin', 'datetime_end', 'title', 'text', 'field_sets', 'keyword'] as $key) {
         if (isset($queries[$key]) && $queries[$key] !== '' && $queries[$key] !== []) {
             return null;
         }
@@ -219,6 +254,7 @@ function service_entry_list_filter($queries)
     $results = [
         'category' => null,
         'archive'  => null,
+        'tag'      => null,
         'page'     => 1,
     ];
 
@@ -252,7 +288,31 @@ function service_entry_list_filter($queries)
         }
         $results['archive'] = $queries['archive'];
     }
-    if ($results['category'] !== null && $results['archive'] !== null) {
+
+    // タグ
+    if (isset($queries['tag_sets']) && $queries['tag_sets'] !== []) {
+        if (!is_array($queries['tag_sets']) || count($queries['tag_sets']) !== 1 || !is_scalar(reset($queries['tag_sets']))) {
+            return null;
+        }
+
+        $tags = model('select_tags', [
+            'where' => [
+                'tags.id = :id',
+                [
+                    'id' => reset($queries['tag_sets']),
+                ],
+            ],
+        ]);
+        if (empty($tags)) {
+            return null;
+        }
+        $results['tag'] = $tags[0]['code'];
+    }
+
+    // パスにできるのは、カテゴリー・年月・タグのどれか1つだけ
+    if (count(array_filter([$results['category'], $results['archive'], $results['tag']], function ($value) {
+        return $value !== null;
+    })) > 1) {
         return null;
     }
 
@@ -460,6 +520,7 @@ function service_entry_update($queries, $options = [])
         'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : [],
         'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : [],
         'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
         'files'          => isset($options['files'])          ? $options['files']          : [],
         'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
         'update'         => isset($options['update'])         ? $options['update']         : null,
@@ -862,19 +923,46 @@ function service_entry_file_clear()
 }
 
 /**
+ * 選んでいるIDの一覧を取得
+ *
+ * 保存済みのデータ（select_entries() の associate で付くひも付けの行）でも、送信された値（IDの配列）でも、IDの文字列の配列にする
+ *
+ * @param array  $sets ひも付け（tag_sets など）
+ * @param string $key  行のときのIDのキー（tag_id など）
+ *
+ * @return array
+ */
+function service_entry_set_ids($sets, $key)
+{
+    $ids = [];
+    foreach ((array)$sets as $set) {
+        if (is_array($set)) {
+            if (isset($set[$key])) {
+                $ids[] = (string)$set[$key];
+            }
+        } elseif (is_scalar($set)) {
+            $ids[] = (string)$set;
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * 入力画面の確認に表示する内容を作成
  *
- * 検証の結果、選んだカテゴリー・属性の名前、公開側のURL、画像・ファイルの表示先を返す。画像・ファイルは、入力画面でアップロードしたもの（セッション）があればそれを、無ければ登録済みのものを使う
+ * 検証の結果、選んだカテゴリー・属性・タグの名前、公開側のURL、画像・ファイルの表示先を返す。画像・ファイルは、入力画面でアップロードしたもの（セッション）があればそれを、無ければ登録済みのものを使う
  *
  * @param array $entry      入力内容（normalize_entries() で整理したもの）
  * @param array $type       型
  * @param array $fields     型のフィールド
  * @param array $categories 型のカテゴリー
  * @param array $attributes 属性
+ * @param array $tags       タグ（タグの欄を出さない画面では省略できる）
  *
  * @return array
  */
-function service_entry_preview($entry, $type, $fields, $categories, $attributes)
+function service_entry_preview($entry, $type, $fields, $categories, $attributes, $tags = [])
 {
     $preview = [
         'warnings'   => model('validate_entries', $entry),
@@ -884,6 +972,7 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes)
         ]),
         'categories' => [],
         'attributes' => [],
+        'tags'       => [],
         'pictures'   => [],
         'thumbnail'  => null,
         'files'      => [],
@@ -898,6 +987,12 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes)
     foreach ($attributes as $attribute) {
         if (in_array($attribute['id'], $entry['attribute_sets'])) {
             $preview['attributes'][] = $attribute['name'];
+        }
+    }
+    $tag_ids = service_entry_set_ids(isset($entry['tag_sets']) ? $entry['tag_sets'] : [], 'tag_id');
+    foreach ($tags as $tag) {
+        if (in_array((string)$tag['id'], $tag_ids, true)) {
+            $preview['tags'][] = $tag['name'];
         }
     }
 

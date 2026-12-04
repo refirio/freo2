@@ -171,6 +171,19 @@ function service_export_urls($target = 'directory')
         }
     }
 
+    $tags = model('select_tags', [
+        'order_by' => 'tags.sort, tags.id',
+    ]);
+    foreach ($tags as $tag) {
+        $counts = service_export_select_published('entry', [
+            'select' => 'COUNT(DISTINCT entries.id) AS count',
+            'where'  => 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'tag_sets AS tag_sets WHERE tag_sets.entry_id = entries.id AND tag_sets.tag_id = ' . intval($tag['id']) . ')',
+        ]);
+        for ($i = 1; $i <= max(1, ceil($counts[0]['count'] / $limit)); $i++) {
+            $urls[] = service_entry_list_url(null, null, $i, $tag['code']);
+        }
+    }
+
     $archives = service_export_select_published('entry', [
         'select'   => 'DATE_FORMAT(entries.datetime, ' . db_escape('%Y-%m') . ') AS month, COUNT(DISTINCT entries.id) AS count',
         'group_by' => 'month',

@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'field_sets'     => isset($_POST['field_sets'])     ? $_POST['field_sets']     : [],
             'category_sets'  => isset($_POST['category_sets'])  ? $_POST['category_sets']  : [],
             'attribute_sets' => isset($_POST['attribute_sets']) ? $_POST['attribute_sets'] : [],
+            'tag_sets'       => isset($_POST['tag_sets'])       ? $_POST['tag_sets']       : [],
             'picture_files'  => isset($_POST['picture_files'])  ? $_POST['picture_files']  : [],
         ]),
     ];
@@ -165,9 +166,15 @@ $_view['attributes'] = model('select_attributes', [
     'order_by' => 'sort, id',
 ]);
 
+// タグを取得（選んでいるタグは、保存済みのデータでも送信した値でも同じ形にする）
+$_view['tags']    = model('select_tags', [
+    'order_by' => 'tags.sort, tags.id',
+]);
+$_view['tag_ids'] = service_entry_set_ids($_view['entry']['tag_sets'] ?? [], 'tag_id');
+
 if (isset($_POST['view']) && $_POST['view'] === 'preview') {
     // 確認画面に表示する内容を作成
-    $_view['preview'] = service_entry_preview($_view['entry'], $_view['type'], $_view['fields'], $_view['categories'], $_view['attributes']);
+    $_view['preview'] = service_entry_preview($_view['entry'], $_view['type'], $_view['fields'], $_view['categories'], $_view['attributes'], $_view['tags']);
     $_view['entry']   = model('view_entries', $_view['entry']);
 }
 
