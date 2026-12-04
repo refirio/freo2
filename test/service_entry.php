@@ -264,6 +264,141 @@ model('insert_attribute_sets', [
     test_equals('select published entry (authorized field_sets)', $entries[0]['field_sets'], [$password_field_id => 'secret.pdf']);
 }
 
+// 公開エントリーの取得（型を配列で指定）テスト
+{
+    // 取得
+    $entries = service_entry_select_published(['entry', 'page'], [
+        'order_by' => 'entries.id',
+    ]);
+
+    // 結果（どれかの型のエントリーが取得されること）
+    test_equals('select published entry (types)', array_column($entries, 'code'), ['pub_all', 'pub_password', 'pub_period', 'pub_text_none', 'pub_page']);
+
+    // 取得（空の配列）
+    $entries = service_entry_select_published([], [
+        'order_by' => 'entries.id',
+    ]);
+
+    // 結果（何も取得されないこと）
+    test_equals('select published entry (types empty)', $entries, []);
+}
+
+// 公開エントリーの取得（条件の文字列に「:」を含む）テスト
+{
+    // 取得（絞り込みの条件の値に、判定で使う名前と同じ文字列が入っているとき）
+    $entries = service_entry_select_published('entry', [
+        'where' => 'entries.title != ' . db_escape(':now :type_code'),
+    ]);
+
+    // 結果（条件が壊れずに取得できること）
+    test_equals('select published entry (colon)', count($entries), 4);
+}
+
+// 公開エントリーの取得（条件に OR を含む）テスト
+{
+    // 取得（括弧で囲まれていない OR を渡したとき）
+    $entries = service_entry_select_published('entry', [
+        'where' => 'entries.code = ' . db_escape('pub_all') . ' OR entries.code = ' . db_escape('pub_none'),
+    ]);
+
+    // 結果（OR が公開範囲の判定を外さないこと）
+    test_equals('select published entry (or)', array_column($entries, 'code'), ['pub_all']);
+}
+
+// 公開エントリーの検索（パスワード認証の本文）テスト
+{
+    // データ（認証していない状態）
+    $entry_passwords = isset($_SESSION['entry_passwords']) ? $_SESSION['entry_passwords'] : null;
+    unset($_SESSION['entry_passwords']);
+
+    // 取得（伏せている本文の語で探す）
+    $filter  = model('filter_entries', ['keyword' => '認証後'], ['associate' => true, 'published' => true]);
+    $entries = service_entry_select_published('entry', [
+        'where' => $filter['where'],
+    ]);
+
+    // 結果（認証していなければ、本文では見つからないこと）
+    test_equals('search published password', $entries, []);
+
+    // 取得（タイトルの語で探す）
+    $filter  = model('filter_entries', ['keyword' => 'タイトル'], ['associate' => true, 'published' => true]);
+    $entries = service_entry_select_published('entry', [
+        'where' => $filter['where'] . ' AND entries.code = ' . db_escape('pub_password'),
+    ]);
+
+    // 結果（タイトルでは見つかること）
+    test_equals('search published password title', count($entries), 1);
+
+    // 取得（認証した状態）
+    $_SESSION['entry_passwords'][$entry_ids['pub_password']] = true;
+
+    $filter  = model('filter_entries', ['keyword' => '認証後'], ['associate' => true, 'published' => true]);
+    $entries = service_entry_select_published('entry', [
+        'where' => $filter['where'],
+    ]);
+
+    // 結果（認証していれば、本文で見つかること）
+    test_equals('search published password authorized', array_column($entries, 'code'), ['pub_password']);
+
+    // 取得（管理画面と同じく、公開側の制限なし）
+    unset($_SESSION['entry_passwords']);
+
+    $filter  = model('filter_entries', ['keyword' => '認証後'], ['associate' => true]);
+    $entries = model('select_entries', [
+        'where' => $filter['where'],
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（本文で見つかること）
+    test_equals('search admin password', array_column($entries, 'code'), ['pub_password']);
+
+    // セッションを戻す
+    if ($entry_passwords !== null) {
+        $_SESSION['entry_passwords'] = $entry_passwords;
+    }
+}
+
+// 検索できる型テスト
+{
+    // データ（プラグインのデータを退避して、検索の対象にするものと外すものを用意する）
+    $plugins = isset($GLOBALS['plugin']) ? $GLOBALS['plugin'] : null;
+
+    $GLOBALS['plugin'] = [
+        'searchable' => [
+            'data' => [
+                'searchable_item' => [
+                    'type' => 'searchable_item',
+                    'name' => '検索できる型',
+                ],
+            ],
+        ],
+        'private' => [
+            'data' => [
+                'private_item' => [
+                    'type'   => 'private_item',
+                    'name'   => '検索しない型',
+                    'search' => false,
+                ],
+            ],
+        ],
+    ];
+
+    // 取得
+    $types = service_entry_search_types();
+
+    // 結果（本体の型と、search に false を書いていないプラグインの型）
+    test_equals('search types', array_keys($types), ['entry', 'page', 'searchable_item']);
+    test_equals('search types name', $types['searchable_item']['name'], '検索できる型');
+
+    // プラグインのデータを戻す
+    if ($plugins === null) {
+        unset($GLOBALS['plugin']);
+    } else {
+        $GLOBALS['plugin'] = $plugins;
+    }
+}
+
 // ファイルのURLテスト
 {
     // データ（設定を退避する）

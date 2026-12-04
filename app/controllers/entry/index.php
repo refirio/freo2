@@ -47,6 +47,7 @@ if ($_REQUEST['_work'] !== 'feed') {
 // 絞り込み条件を作成
 $filters = model('filter_entries', $_GET, [
     'associate' => true,
+    'published' => true,
 ]);
 
 // 絞り込み条件を引き継ぎ

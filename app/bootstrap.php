@@ -92,6 +92,23 @@ function app_dataset($get_key, $get_value, $set_key, $set_value)
 }
 
 /**
+ * Return the condition for partial match.
+ *
+ * 値の中の %・_ はワイルドカードにせず、文字として探す（エスケープ文字は ! にする。バックスラッシュは NO_BACKSLASH_ESCAPES で扱いが変わるため）
+ *
+ * @param string $column
+ * @param string $value
+ *
+ * @return string
+ */
+function app_like($column, $value)
+{
+    $value = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
+
+    return $column . ' LIKE ' . db_escape('%' . $value . '%') . ' ESCAPE ' . db_escape('!');
+}
+
+/**
  * Return the class for badge.
  *
  * @param string $key

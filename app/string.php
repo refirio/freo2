@@ -11,6 +11,8 @@ $GLOBALS['string'] = [
     'heading_comment_form'   => 'コメント投稿',
     'heading_category_list'  => 'カテゴリー',
     'heading_archive_list'   => 'アーカイブ',
+    'heading_search'         => '検索',
+    'heading_search_result'  => '検索結果',
     'heading_auth'           => 'ログイン',
     'heading_register'       => 'ユーザー登録',
     'heading_password'       => 'パスワード再設定',
@@ -19,6 +21,7 @@ $GLOBALS['string'] = [
 
     'menu_public_home'    => 'ホーム',
     'menu_public_entry'   => 'エントリー',
+    'menu_public_search'  => '検索',
     'menu_public_contact' => 'お問い合わせ',
     'menu_public_auth'    => 'ログイン',
     'menu_auth_home'      => 'ホーム',
@@ -39,6 +42,7 @@ $GLOBALS['string'] = [
     'text_goto_admin_home' => '戻る',
 
     'button_back'                  => '戻る',
+    'button_search'                => '検索',
     'button_contact'               => '送信',
     'button_contact_confirm'       => '確認',
     'button_contact_back'          => '修正',

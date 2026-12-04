@@ -809,7 +809,7 @@ function service_export_check($target = 'directory')
         $notices[] = 'メニュー・ウィジェットに、エントリー一覧の古い形のURL（/entry/?…）があります。出力したHTMLでは絞り込みが効かないので、/entry/category/<コード>/ などの形に直してください。';
     }
 
-    // メニューのリンク先のうち、出力しないサイトの中のページ（末尾の / とクエリ文字列は除いて比べる。お問い合わせ・ログインはメニューから外すので除く）
+    // メニューのリンク先のうち、出力しないサイトの中のページ（末尾の / とクエリ文字列は除いて比べる。お問い合わせ・ログイン・検索はメニューから外すので除く）
     $normalize = function ($url) {
         $path = rtrim((string)parse_url($url, PHP_URL_PATH), '/');
 
@@ -822,7 +822,7 @@ function service_export_check($target = 'directory')
         'order_by' => 'sort, id',
     ]);
     foreach ($menus as $menu) {
-        if (!preg_match('/^\/(?!\/)/', $menu['url']) || preg_match('/^\/(auth|contact)(\/|\?|$)/', $menu['url'])) {
+        if (!preg_match('/^\/(?!\/)/', $menu['url']) || preg_match('/^\/(auth|contact|search)(\/|\?|$)/', $menu['url'])) {
             continue;
         }
         if (!in_array($normalize($menu['url']), $export_paths, true)) {

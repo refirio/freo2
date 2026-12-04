@@ -47,6 +47,13 @@ $GLOBALS['menu_contents'] = [
                 'icon'   => null,
                 'show'   => $GLOBALS['setting']['menu_entry'],
             ],
+            'search' => [
+                'name'   => $GLOBALS['string']['menu_public_search'],
+                'link'   => '/search',
+                'active' => '/^search$/',
+                'icon'   => null,
+                'show'   => $GLOBALS['setting']['menu_search'],
+            ],
             'contact' => [
                 'name'   => $GLOBALS['string']['menu_public_contact'],
                 'link'   => '/contact/',

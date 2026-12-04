@@ -1589,6 +1589,211 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     test_equals('filter entries pager (not associate)', $filter['pager'], null);
 }
 
+// 絞り込み（キーワードのAND）テスト
+{
+    // 確認（半角・全角の空白で区切る。前後と連続する空白は無視する）
+    $filter = model('filter_entries', [
+        'keyword' => ' 春　夏  秋 ',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（語ごとに条件ができ、AND で連結されること）
+    test_equals('filter entries keyword words', substr_count($filter['where'], 'entries.title LIKE'), 3);
+    test_contains('filter entries keyword word1', $filter['where'], 'entries.title LIKE ' . db_escape('%春%'));
+    test_contains('filter entries keyword word2', $filter['where'], 'entries.title LIKE ' . db_escape('%夏%'));
+    test_contains('filter entries keyword word3', $filter['where'], 'entries.title LIKE ' . db_escape('%秋%'));
+    test_contains('filter entries keyword and', $filter['where'], ') AND (');
+    test_equals('filter entries keyword pager', $filter['pager'], 'keyword=' . rawurlencode(' 春　夏  秋 '));
+}
+
+// 絞り込み（空白だけのキーワード）テスト
+{
+    // 確認
+    $filter = model('filter_entries', [
+        'keyword' => ' 　 ',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（条件に含めないこと）
+    test_equals('filter entries keyword (space only)', $filter['where'], '');
+    test_equals('filter entries keyword pager (space only)', $filter['pager'], '');
+}
+
+// 絞り込み（ワイルドカードのエスケープ）テスト
+{
+    // 確認
+    $filter = model('filter_entries', [
+        'keyword' => '100%_!',
+        'title'   => 'a_b',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（%・_・! が ! でエスケープされ、ESCAPE が指定されること）
+    test_contains('filter entries escape keyword', $filter['where'], 'entries.title LIKE ' . db_escape('%100!%!_!!%') . ' ESCAPE ' . db_escape('!'));
+    test_contains('filter entries escape title', $filter['where'], 'entries.title LIKE ' . db_escape('%a!_b%') . ' ESCAPE ' . db_escape('!'));
+}
+
+// 絞り込み（日時の範囲）テスト
+{
+    // 確認（日付だけ）
+    $filter = model('filter_entries', [
+        'datetime_begin' => '2026-11-01',
+        'datetime_end'   => '2026-11-30',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（始まりはその日の0時から、終わりはその日の終わりまで）
+    test_contains('filter entries datetime_begin', $filter['where'], 'entries.datetime >= ' . db_escape('2026-11-01 00:00:00'));
+    test_contains('filter entries datetime_end', $filter['where'], 'entries.datetime <= ' . db_escape('2026-11-30 23:59:59'));
+    test_equals('filter entries datetime pager', $filter['pager'], 'datetime_begin=2026-11-01&amp;datetime_end=2026-11-30');
+
+    // 確認（時刻つき。入力欄の T 区切りも受け付ける）
+    $filter = model('filter_entries', [
+        'datetime_begin' => '2026-11-01T09:30',
+        'datetime_end'   => '2026-11-30 18:00',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（秒を省いたら、始まりは0秒、終わりは59秒）
+    test_contains('filter entries datetime_begin (time)', $filter['where'], 'entries.datetime >= ' . db_escape('2026-11-01 09:30:00'));
+    test_contains('filter entries datetime_end (time)', $filter['where'], 'entries.datetime <= ' . db_escape('2026-11-30 18:00:59'));
+}
+
+// 絞り込み（日時の範囲の不正な値）テスト
+{
+    // 確認（形・日付・時刻の誤り）
+    foreach (['abc', '2026-11-31', '2026-13-01', '2026-11-01 24:00', '2026-11-01 10:60', '2026/11/01', '2026-11-01 10:00:00 x'] as $value) {
+        $filter = model('filter_entries', [
+            'datetime_begin' => $value,
+            'datetime_end'   => $value,
+        ], [
+            'associate' => true,
+        ]);
+
+        // 結果（条件に含めないこと）
+        test_equals('filter entries datetime (invalid ' . $value . ')', $filter['where'], '');
+    }
+}
+
+// 絞り込み（文字列でない値）テスト
+{
+    // 確認（?keyword[]=a のように配列で送られたとき）
+    $filter = model('filter_entries', [
+        'keyword'        => ['a'],
+        'title'          => ['a'],
+        'text'           => ['a'],
+        'datetime_begin' => ['2026-11-01'],
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（条件に含めないこと）
+    test_equals('filter entries (array)', $filter['where'], '');
+}
+
+// 絞り込み（公開側）テスト
+{
+    // 確認（管理画面）
+    $filter = model('filter_entries', [
+        'keyword' => '本文',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 結果（パスワード認証の記事でも本文を照合すること）
+    test_not_contains('filter entries admin', $filter['where'], 'entries.public');
+
+    // 確認（公開側。認証済みの記事なし）
+    $entry_passwords = isset($_SESSION['entry_passwords']) ? $_SESSION['entry_passwords'] : null;
+    unset($_SESSION['entry_passwords']);
+
+    $filter = model('filter_entries', [
+        'keyword' => '本文',
+        'text'    => '本文',
+    ], [
+        'associate' => true,
+        'published' => true,
+    ]);
+
+    // 結果（本文の照合は、パスワード認証の記事以外に限ること。タイトルの照合は限らない）
+    test_equals('filter entries published', substr_count($filter['where'], 'entries.public != ' . db_escape('password') . ')'), 2);
+    test_contains('filter entries published title', $filter['where'], '(entries.title LIKE ' . db_escape('%本文%') . ' ESCAPE ' . db_escape('!') . ' OR (');
+
+    // 確認（公開側。認証済みの記事あり）
+    $_SESSION['entry_passwords'] = [3 => true, 5 => true];
+
+    $filter = model('filter_entries', [
+        'keyword' => '本文',
+    ], [
+        'associate' => true,
+        'published' => true,
+    ]);
+
+    // 結果（認証済みの記事は本文を照合すること）
+    test_contains('filter entries published authorized', $filter['where'], 'entries.public != ' . db_escape('password') . ' OR entries.id IN(3,5)');
+
+    // セッションを戻す
+    if ($entry_passwords === null) {
+        unset($_SESSION['entry_passwords']);
+    } else {
+        $_SESSION['entry_passwords'] = $entry_passwords;
+    }
+}
+
+// 絞り込み（データベースでの検索）テスト
+{
+    // データ
+    $filter_entries = [
+        'filter_percent' => ['title' => '100%の力', 'datetime' => '2026-11-01 00:00:00'],
+        'filter_number'  => ['title' => '1000の力', 'datetime' => '2026-11-30 23:59:59'],
+        'filter_spring'  => ['title' => '春と夏の記事', 'datetime' => '2026-12-01 00:00:00'],
+    ];
+    foreach ($filter_entries as $code => $filter_entry) {
+        test_entry_insert([
+            'type_id'      => 1,
+            'public'       => 'all',
+            'public_begin' => null,
+            'public_end'   => null,
+            'password'     => null,
+            'datetime'     => $filter_entry['datetime'],
+            'code'         => $code,
+            'title'        => $filter_entry['title'],
+            'text'         => null,
+            'text_type'    => 'textarea',
+            'comment'      => 'closed',
+        ]);
+    }
+    $filter_codes = function ($queries) {
+        $filter = model('filter_entries', $queries, [
+            'associate' => true,
+        ]);
+        $entries = model('select_entries', [
+            'where'    => 'entries.code LIKE ' . db_escape('filter!_%') . ' ESCAPE ' . db_escape('!') . ' AND ' . $filter['where'],
+            'order_by' => 'entries.id',
+        ], [
+            'associate' => true,
+        ]);
+
+        return array_column($entries, 'code');
+    };
+
+    // 結果（% は文字として探すこと）
+    test_equals('filter entries db percent', $filter_codes(['keyword' => '100%']), ['filter_percent']);
+
+    // 結果（すべての語を含むものだけ）
+    test_equals('filter entries db and', $filter_codes(['keyword' => '夏　春']), ['filter_spring']);
+    test_equals('filter entries db and (not all)', $filter_codes(['keyword' => '春 力']), []);
+
+    // 結果（日時の範囲は、両端を含むこと）
+    test_equals('filter entries db datetime', $filter_codes(['datetime_begin' => '2026-11-01', 'datetime_end' => '2026-11-30']), ['filter_percent', 'filter_number']);
+    test_equals('filter entries db datetime_begin', $filter_codes(['datetime_begin' => '2026-11-30 23:59']), ['filter_number', 'filter_spring']);
+}
+
 // 表示用データ作成テスト
 {
     // 確認（入力欄は分までなので、秒を落とす）

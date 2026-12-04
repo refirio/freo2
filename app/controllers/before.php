@@ -199,8 +199,8 @@ if (!preg_match('/^(auth|admin)$/', $_REQUEST['_mode'])) {
     ]);
     $_view['menus'] = [];
     foreach ($menus as $menu) {
-        // HTML出力では、静的なページで使えない画面（お問い合わせ・ログイン）へのメニューを出さない
-        if (app_export() && preg_match('/^\/(auth|contact)(\/|$)/', $menu['url'])) {
+        // HTML出力では、静的なページで使えない画面（お問い合わせ・ログイン・検索）へのメニューを出さない
+        if (app_export() && preg_match('/^\/(auth|contact|search)(\/|\?|$)/', $menu['url'])) {
             continue;
         }
 
@@ -220,9 +220,9 @@ import('app/string.php');
 // メニュー定義を取得
 import('app/menu.php');
 
-// HTML出力では、静的なページで使えない画面（お問い合わせ・ログイン）をメニューに出さない
+// HTML出力では、静的なページで使えない画面（お問い合わせ・ログイン・検索）をメニューに出さない
 if (app_export()) {
-    foreach (['contact', 'auth'] as $key) {
+    foreach (['contact', 'auth', 'search'] as $key) {
         if (isset($GLOBALS['menu_contents']['public']['home'][$key])) {
             $GLOBALS['menu_contents']['public']['home'][$key]['show'] = false;
         }

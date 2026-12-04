@@ -184,6 +184,12 @@ $GLOBALS['setting_contents'] = [
             'type'        => 'number',
             'required'    => true,
         ],
+        'number_limit_search' => [
+            'name'        => '検索の表示件数',
+            'explanation' => null,
+            'type'        => 'number',
+            'required'    => true,
+        ],
         'number_limit_home_entry' => [
             'name'        => 'エントリーの表示件数（ホームページ）',
             'explanation' => '0にすると項目自体が非表示になります。',
@@ -238,6 +244,12 @@ $GLOBALS['setting_contents'] = [
             'type'        => 'number',
             'required'    => true,
         ],
+        'number_width_search' => [
+            'name'        => '検索のページャー幅',
+            'explanation' => null,
+            'type'        => 'number',
+            'required'    => true,
+        ],
         'number_width_admin_entry' => [
             'name'        => 'エントリーのページャー幅（管理ページ）',
             'explanation' => null,
@@ -272,6 +284,12 @@ $GLOBALS['setting_contents'] = [
     'menu' => [
         'menu_entry' => [
             'name'        => '公開ページのメニューに「エントリー」を表示',
+            'explanation' => null,
+            'type'        => 'boolean',
+            'required'    => false,
+        ],
+        'menu_search' => [
+            'name'        => '公開ページのメニューに「検索」を表示',
             'explanation' => null,
             'type'        => 'boolean',
             'required'    => false,

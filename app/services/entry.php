@@ -6,9 +6,11 @@ import('app/services/storage.php');
 /**
  * 公開エントリーの取得
  *
- * @param string $type
- * @param array  $queries
- * @param array  $options
+ * 型は、コードを1つか、コードの配列で指定する（配列なら、そのどれかの型）
+ *
+ * @param string|array $type
+ * @param array        $queries
+ * @param array        $options
  *
  * @return array
  */
@@ -40,11 +42,19 @@ function service_entry_select_published($type, $queries, $options = [])
         $public = ' AND (entries.public = ' . db_escape('all') . ' OR entries.public = ' . db_escape('password') . ')';
     }
 
-    $where1 .= ' AND types.code = :type_code' . $public . ' AND entries.approved = 1 AND (entries.public_begin IS NULL OR entries.public_begin <= :now) AND (entries.public_end IS NULL OR entries.public_end >= :now)';
-    $where2['type_code'] = $type;
-    $where2['now']       = localdate('Y-m-d H:i:s');
+    // 型（配列なら、そのどれか）
+    if (is_array($type)) {
+        $type_where = empty($type) ? 'FALSE' : 'types.code IN(' . implode(', ', array_map('db_escape', array_values($type))) . ')';
+    } else {
+        $type_where = 'types.code = ' . db_escape($type);
+    }
 
-    $queries['where'] = [$where1, $where2];
+    // 判定の条件は、値をエスケープして直接書く（プレースホルダーにすると、絞り込みの条件の文字列に入った「:now」なども置き換わるため）
+    $now = db_escape(localdate('Y-m-d H:i:s'));
+
+    $where1 = '(' . $where1 . ') AND ' . $type_where . $public . ' AND entries.approved = 1 AND (entries.public_begin IS NULL OR entries.public_begin <= ' . $now . ') AND (entries.public_end IS NULL OR entries.public_end >= ' . $now . ')';
+
+    $queries['where'] = empty($where2) ? $where1 : [$where1, $where2];
 
     // エントリーを取得
     $entries = model('select_entries', $queries, [
@@ -100,6 +110,27 @@ function service_entry_url($entry)
     }
 
     return '/' . $entry['type_code'] . '/detail/' . $entry['code'];
+}
+
+/**
+ * 検索できる型を取得
+ *
+ * 本体と有効なプラグインのデータのうち、search に false を書いていないもの
+ *
+ * @return array 型のコードをキーにした、データの定義
+ */
+function service_entry_search_types()
+{
+    $types = [];
+    foreach (app_data() as $code => $definition) {
+        if (isset($definition['search']) && $definition['search'] === false) {
+            continue;
+        }
+
+        $types[isset($definition['type']) ? $definition['type'] : $code] = $definition;
+    }
+
+    return $types;
 }
 
 /**

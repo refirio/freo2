@@ -604,6 +604,8 @@ function validate_entries($queries, $options = [])
 /**
  * エントリーの絞り込み
  *
+ * 公開側では published を true にする。パスワード認証の記事は、認証済みのものだけ本文を照合する（伏せている本文を、検索で探れないようにする）
+ *
  * @param array $queries
  * @param array $options
  *
@@ -613,11 +615,37 @@ function filter_entries($queries, $options = [])
 {
     $options = [
         'associate' => isset($options['associate']) ? $options['associate'] : false,
+        'published' => isset($options['published']) ? $options['published'] : false,
     ];
 
     if ($options['associate'] === true) {
         $wheres = [];
         $pagers = [];
+
+        // 本文の照合を許すエントリー（公開側では、パスワード認証の記事は認証済みのものだけ）
+        if ($options['published'] === true) {
+            $password_ids = [];
+            if (isset($_SESSION['entry_passwords']) && is_array($_SESSION['entry_passwords'])) {
+                foreach ($_SESSION['entry_passwords'] as $password_id => $password_value) {
+                    if ($password_value) {
+                        $password_ids[] = intval($password_id);
+                    }
+                }
+            }
+            $text_target = 'entries.public != ' . db_escape('password');
+            if (!empty($password_ids)) {
+                $text_target .= ' OR entries.id IN(' . implode(',', $password_ids) . ')';
+            }
+        } else {
+            $text_target = null;
+        }
+        $text_like = function ($value) use ($text_target) {
+            if ($text_target === null) {
+                return app_like('entries.text', $value);
+            }
+
+            return '(' . app_like('entries.text', $value) . ' AND (' . $text_target . '))';
+        };
 
         // 型を取得
         if (isset($queries['type_id'])) {
@@ -643,18 +671,35 @@ function filter_entries($queries, $options = [])
             }
         }
 
+        // 日時の範囲を取得（日付だけなら、始まりはその日の0時から、終わりはその日の終わりまで。形の違う値は使わない）
+        foreach (['datetime_begin' => '>=', 'datetime_end' => '<='] as $datetime_key => $datetime_operator) {
+            if (isset($queries[$datetime_key]) && is_string($queries[$datetime_key]) && $queries[$datetime_key] !== '') {
+                if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/', $queries[$datetime_key], $matches) && checkdate(intval($matches[2]), intval($matches[3]), intval($matches[1]))) {
+                    $end    = $datetime_key === 'datetime_end';
+                    $hour   = isset($matches[4]) ? $matches[4] : ($end ? '23' : '00');
+                    $minute = isset($matches[5]) ? $matches[5] : ($end ? '59' : '00');
+                    $second = isset($matches[6]) ? $matches[6] : ($end ? '59' : '00');
+
+                    if ($hour <= 23 && $minute <= 59 && $second <= 59) {
+                        $wheres[] = 'entries.datetime ' . $datetime_operator . ' ' . db_escape($matches[1] . '-' . $matches[2] . '-' . $matches[3] . ' ' . $hour . ':' . $minute . ':' . $second);
+                        $pagers[] = $datetime_key . '=' . rawurlencode($queries[$datetime_key]);
+                    }
+                }
+            }
+        }
+
         // タイトルを取得
-        if (isset($queries['title'])) {
+        if (isset($queries['title']) && is_string($queries['title'])) {
             if ($queries['title'] !== '') {
-                $wheres[] = 'entries.title LIKE ' . db_escape('%' . $queries['title'] . '%');
+                $wheres[] = app_like('entries.title', $queries['title']);
                 $pagers[] = 'title=' . rawurlencode($queries['title']);
             }
         }
 
         // 本文を取得
-        if (isset($queries['text'])) {
+        if (isset($queries['text']) && is_string($queries['text'])) {
             if ($queries['text'] !== '') {
-                $wheres[] = 'entries.text LIKE ' . db_escape('%' . $queries['text'] . '%');
+                $wheres[] = $text_like($queries['text']);
                 $pagers[] = 'text=' . rawurlencode($queries['text']);
             }
         }
@@ -691,10 +736,13 @@ function filter_entries($queries, $options = [])
             }
         }
 
-        // キーワードを取得
-        if (isset($queries['keyword'])) {
-            if ($queries['keyword'] !== '') {
-                $wheres[] = '(entries.title LIKE ' . db_escape('%' . $queries['keyword'] . '%') . ' OR entries.text LIKE ' . db_escape('%' . $queries['keyword'] . '%') . ')';
+        // キーワードを取得（半角・全角の空白で区切り、すべての語を含むものを探す）
+        if (isset($queries['keyword']) && is_string($queries['keyword'])) {
+            $words = preg_split('/[\s　]+/u', $queries['keyword'], -1, PREG_SPLIT_NO_EMPTY);
+            if (!empty($words)) {
+                foreach ($words as $word) {
+                    $wheres[] = '(' . app_like('entries.title', $word) . ' OR ' . $text_like($word) . ')';
+                }
                 $pagers[] = 'keyword=' . rawurlencode($queries['keyword']);
             }
         }
