@@ -36,7 +36,7 @@ function service_entry_select_published($type, $queries, $options = [])
         $public = ' AND entries.public != ' . db_escape('none');
     } elseif ($authority_power === 0) {
         // ゲスト: 「全体に公開」のエントリー、もしくは「登録ユーザーに公開」のエントリー、もしくは「指定の属性に公開」で指定の属性を持つエントリーを表示
-        $public = ' AND (entries.public = ' . db_escape('all') . ' OR entries.public = ' . db_escape('user') . ' OR (entries.public = ' . db_escape('attribute') . ' AND attribute_sets.attribute_id IN(' . ($attributes ? implode(',', $attributes) : 0) . ')) OR entries.public = ' . db_escape('password') . ')';
+        $public = ' AND (entries.public = ' . db_escape('all') . ' OR entries.public = ' . db_escape('user') . ' OR (entries.public = ' . db_escape('attribute') . ' AND EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'attribute_sets AS attribute_sets WHERE attribute_sets.entry_id = entries.id AND attribute_sets.attribute_id IN(' . ($attributes ? implode(',', array_map('intval', $attributes)) : 0) . '))) OR entries.public = ' . db_escape('password') . ')';
     } else {
         // ユーザー登録なし: 「全体に公開」のエントリーを表示
         $public = ' AND (entries.public = ' . db_escape('all') . ' OR entries.public = ' . db_escape('password') . ')';
@@ -163,27 +163,37 @@ function service_entry_list_url($category = null, $archive = null, $page = 1, $t
 }
 
 /**
- * 公開側のタグのリンク先を付ける
+ * 公開側のカテゴリーとタグのリンク先を付ける
  *
- * エントリーのタグはエントリーの一覧（/entry/tag/<コード>/）へ、ほかの型のタグは型をまたいだ検索（/search?tags[]=<コード>）へ。tag_sets の各行に url を足す。ZIPファイルにHTMLを出力するときは検索が動かないので、ほかの型のタグの url は null にする
+ * エントリーのカテゴリー・タグはエントリーの一覧（/entry/category/<コード>/・/entry/tag/<コード>/）へ、ほかの型は型をまたいだ検索（/search?categories[]=<コード>・/search?tags[]=<コード>）へ。category_sets・tag_sets の各行に url を足す。ZIPファイルにHTMLを出力するときは検索が動かないので、ほかの型の url は null にする
  *
  * @param array $entry select_entries() の associate で取得したエントリー
  *
  * @return array
  */
-function service_entry_tag_urls($entry)
+function service_entry_set_urls($entry)
 {
-    if (empty($entry['tag_sets']) || !is_array($entry['tag_sets'])) {
-        return $entry;
-    }
+    $sets = [
+        'category_sets' => ['category_code', 'categories'],
+        'tag_sets'      => ['tag_code', 'tags'],
+    ];
+    foreach ($sets as $key => list($column, $parameter)) {
+        if (empty($entry[$key]) || !is_array($entry[$key])) {
+            continue;
+        }
 
-    foreach ($entry['tag_sets'] as $index => $tag_set) {
-        if (isset($entry['type_code']) && $entry['type_code'] === 'entry') {
-            $entry['tag_sets'][$index]['url'] = service_entry_list_url(null, null, 1, $tag_set['tag_code']);
-        } elseif (app_export()) {
-            $entry['tag_sets'][$index]['url'] = null;
-        } else {
-            $entry['tag_sets'][$index]['url'] = '/search?tags[]=' . rawurlencode($tag_set['tag_code']);
+        foreach ($entry[$key] as $index => $set) {
+            if (isset($entry['type_code']) && $entry['type_code'] === 'entry') {
+                if ($key === 'category_sets') {
+                    $entry[$key][$index]['url'] = service_entry_list_url($set[$column]);
+                } else {
+                    $entry[$key][$index]['url'] = service_entry_list_url(null, null, 1, $set[$column]);
+                }
+            } elseif (app_export()) {
+                $entry[$key][$index]['url'] = null;
+            } else {
+                $entry[$key][$index]['url'] = '/search?' . $parameter . '[]=' . rawurlencode($set[$column]);
+            }
         }
     }
 
@@ -517,9 +527,9 @@ function service_entry_update($queries, $options = [])
 {
     $options = [
         'id'             => isset($options['id'])             ? $options['id']             : null,
-        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : [],
-        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : [],
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : null,
+        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : null,
+        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
         'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
         'files'          => isset($options['files'])          ? $options['files']          : [],
         'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],

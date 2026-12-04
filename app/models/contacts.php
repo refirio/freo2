@@ -20,7 +20,7 @@ function select_contacts($queries, $options = [])
     if ($options['associate'] === true) {
         // 関連するデータを取得
         if (!isset($queries['select'])) {
-            $queries['select'] = 'DISTINCT contacts.*, '
+            $queries['select'] = 'contacts.*, '
                                . 'users.username AS user_username';
         }
 

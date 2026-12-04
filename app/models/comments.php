@@ -20,7 +20,7 @@ function select_comments($queries, $options = [])
     if ($options['associate'] === true) {
         // 関連するデータを取得
         if (!isset($queries['select'])) {
-            $queries['select'] = 'DISTINCT comments.*, '
+            $queries['select'] = 'comments.*, '
                                . 'entries.code AS entry_code, '
                                . 'entries.title AS entry_title, '
                                . 'types.code AS type_code, '

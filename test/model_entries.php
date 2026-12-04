@@ -1557,7 +1557,7 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     test_contains('filter entries public', $filter['where'], 'entries.public = ' . db_escape('all'));
     test_contains('filter entries title', $filter['where'], 'entries.title LIKE ' . db_escape('%テスト%'));
     test_contains('filter entries keyword', $filter['where'], 'entries.text LIKE ' . db_escape('%本文%'));
-    test_contains('filter entries category_sets', $filter['where'], '(category_sets.category_id = 2 OR category_sets.category_id = 3)');
+    test_contains('filter entries category_sets', $filter['where'], 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id IN(2,3))');
     test_contains('filter entries and', $filter['where'], ' AND ');
 
     // 結果（ページャー用のクエリ文字列が作られること）
@@ -1994,6 +1994,145 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
 
     // 結果（エラーにならないこと）
     test_equals('delete entries (no target)', (bool)$resource, true);
+}
+
+// ひも付けを渡したときだけ置き換えるテスト（フィールド・カテゴリー・属性）
+{
+    // データ（ひも付けは直接登録する）
+    $sets_entry_id = test_entry_insert([
+        'type_id'      => 1,
+        'public'       => 'all',
+        'public_begin' => null,
+        'public_end'   => null,
+        'password'     => null,
+        'datetime'     => '2026-12-02 00:00:00',
+        'code'         => 'sets_entry',
+        'title'        => 'ひも付けの記事',
+        'text'         => null,
+        'text_type'    => 'textarea',
+        'comment'      => 'closed',
+    ]);
+
+    db_insert(['insert_into' => DATABASE_PREFIX . 'field_sets', 'values' => ['field_id' => 9001, 'entry_id' => $sets_entry_id, 'text' => '値']]);
+    db_insert(['insert_into' => DATABASE_PREFIX . 'category_sets', 'values' => ['category_id' => 9002, 'entry_id' => $sets_entry_id]]);
+    db_insert(['insert_into' => DATABASE_PREFIX . 'attribute_sets', 'values' => ['attribute_id' => 9003, 'entry_id' => $sets_entry_id]]);
+
+    $sets_count = function ($table) use ($sets_entry_id) {
+        return count(db_select([
+            'select' => 'entry_id',
+            'from'   => DATABASE_PREFIX . $table,
+            'where'  => 'entry_id = ' . intval($sets_entry_id),
+        ]));
+    };
+
+    // 更新（ひも付けを渡さなければ、今のまま）
+    model('update_entries', [
+        'set'   => [
+            'title' => 'ひも付けの記事2',
+        ],
+        'where' => 'id = ' . $sets_entry_id,
+    ], [
+        'id' => $sets_entry_id,
+    ]);
+
+    test_equals('update entries field_sets (not given)', $sets_count('field_sets'), 1);
+    test_equals('update entries category_sets (not given)', $sets_count('category_sets'), 1);
+    test_equals('update entries attribute_sets (not given)', $sets_count('attribute_sets'), 1);
+
+    // 更新（id を渡さなければ、ひも付けを渡しても置き換えない。承認や並び替えのように、条件で更新するとき）
+    model('update_entries', [
+        'set'   => [
+            'title' => 'ひも付けの記事3',
+        ],
+        'where' => 'id = ' . $sets_entry_id,
+    ], [
+        'category_sets'  => [],
+        'attribute_sets' => [],
+    ]);
+
+    test_equals('update entries category_sets (no id)', $sets_count('category_sets'), 1);
+    test_equals('update entries attribute_sets (no id)', $sets_count('attribute_sets'), 1);
+
+    // 更新（空の配列を渡せば、すべて外す）
+    model('update_entries', [
+        'set'   => [
+            'title' => 'ひも付けの記事4',
+        ],
+        'where' => 'id = ' . $sets_entry_id,
+    ], [
+        'id'             => $sets_entry_id,
+        'category_sets'  => [],
+        'attribute_sets' => [],
+    ]);
+
+    test_equals('update entries category_sets (empty)', $sets_count('category_sets'), 0);
+    test_equals('update entries attribute_sets (empty)', $sets_count('attribute_sets'), 0);
+    test_equals('update entries field_sets (other given)', $sets_count('field_sets'), 1);
+}
+
+// ひも付けの多いエントリーの取得と絞り込みテスト（JOIN しないので行が増えない）
+{
+    // データ（カテゴリー2つ・フィールド2つ・属性2つ）
+    db_insert(['insert_into' => DATABASE_PREFIX . 'category_sets', 'values' => ['category_id' => 9002, 'entry_id' => $sets_entry_id]]);
+    db_insert(['insert_into' => DATABASE_PREFIX . 'category_sets', 'values' => ['category_id' => 9004, 'entry_id' => $sets_entry_id]]);
+    db_insert(['insert_into' => DATABASE_PREFIX . 'field_sets', 'values' => ['field_id' => 9005, 'entry_id' => $sets_entry_id, 'text' => '値2']]);
+    db_insert(['insert_into' => DATABASE_PREFIX . 'attribute_sets', 'values' => ['attribute_id' => 9003, 'entry_id' => $sets_entry_id]]);
+    db_insert(['insert_into' => DATABASE_PREFIX . 'attribute_sets', 'values' => ['attribute_id' => 9006, 'entry_id' => $sets_entry_id]]);
+
+    $sets_ids = function ($queries, $where = null) {
+        $filter = model('filter_entries', $queries, [
+            'associate' => true,
+        ]);
+
+        $wheres = ['entries.code = ' . db_escape('sets_entry')];
+        if ($filter['where'] !== '') {
+            $wheres[] = $filter['where'];
+        }
+        if ($where !== null) {
+            $wheres[] = $where;
+        }
+
+        return array_map('intval', array_column(model('select_entries', [
+            'where' => implode(' AND ', $wheres),
+        ], [
+            'associate' => true,
+        ]), 'id'));
+    };
+
+    // 結果（取得は1行で、ひも付けは配列で付く）
+    test_equals('select entries sets (one row)', $sets_ids([]), [$sets_entry_id]);
+
+    $entries = model('select_entries', [
+        'where' => 'entries.id = ' . intval($sets_entry_id),
+    ], [
+        'associate' => true,
+    ]);
+    test_equals('select entries sets (category_sets)', count($entries[0]['category_sets']), 2);
+    test_equals('select entries sets (field_sets)', count($entries[0]['field_sets']), 2);
+    test_equals('select entries sets (attribute_sets)', count($entries[0]['attribute_sets']), 2);
+
+    // 結果（件数も1件）
+    $entry_count = model('select_entries', [
+        'select' => 'COUNT(*) AS count',
+        'where'  => 'entries.id = ' . intval($sets_entry_id),
+    ], [
+        'associate' => true,
+    ]);
+    test_equals('select entries sets (count)', intval($entry_count[0]['count']), 1);
+
+    // 結果（カテゴリー・フィールドの絞り込み。どれかが付いていれば1行）
+    test_equals('filter entries category_sets (exists)', $sets_ids(['category_sets' => ['9002', '9004']]), [$sets_entry_id]);
+    test_equals('filter entries category_sets (no match)', $sets_ids(['category_sets' => ['9999']]), []);
+    test_equals('filter entries category_sets (invalid)', $sets_ids(['category_sets' => ['abc']]), []);
+    test_equals('filter entries field_sets (exists)', $sets_ids(['field_sets' => ['9001', '9005']]), [$sets_entry_id]);
+    test_equals('filter entries field_sets (no match)', $sets_ids(['field_sets' => ['9999']]), []);
+
+    // 結果（EXISTS を2つ並べると、両方が付いたものを探せる）
+    $exists = function ($id) {
+        return 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id = ' . intval($id) . ')';
+    };
+    test_equals('filter entries category_sets (and)', $sets_ids([], $exists(9002) . ' AND ' . $exists(9004)), [$sets_entry_id]);
+    test_equals('filter entries category_sets (and no match)', $sets_ids([], $exists(9002) . ' AND ' . $exists(9999)), []);
 }
 
 // トランザクションを終了

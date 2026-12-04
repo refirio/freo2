@@ -47,7 +47,7 @@ $_view['entries'] = model('select_entries', [
 ]);
 
 $entry_count = model('select_entries', [
-    'select' => 'COUNT(DISTINCT entries.id) AS count',
+    'select' => 'COUNT(*) AS count',
     'where'  => $filters['where'],
 ], [
     'associate' => true,

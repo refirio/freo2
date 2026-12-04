@@ -96,11 +96,11 @@ $_view['entries'] = service_entry_select_published('entry', [
 ]);
 
 foreach ($_view['entries'] as $index => $entry) {
-    $_view['entries'][$index] = service_entry_tag_urls($entry);
+    $_view['entries'][$index] = service_entry_set_urls($entry);
 }
 
 $entry_count = service_entry_select_published('entry', [
-    'select' => 'COUNT(DISTINCT entries.id) AS count',
+    'select' => 'COUNT(*) AS count',
     'where'  => $filters['where'],
 ]);
 $_view['entry_count'] = $entry_count[0]['count'];
@@ -139,7 +139,7 @@ foreach ($_view['tags'] as $index => $tag) {
 
 // 月ごとのエントリー数を取得
 $_view['entry_archives'] = service_entry_select_published('entry', [
-    'select'   => 'DATE_FORMAT(entries.datetime, ' . db_escape('%Y-%m') . ') AS month, COUNT(DISTINCT entries.id) AS count',
+    'select'   => 'DATE_FORMAT(entries.datetime, ' . db_escape('%Y-%m') . ') AS month, COUNT(*) AS count',
     'group_by' => 'month',
     'order_by' => 'month DESC',
 ]);

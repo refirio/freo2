@@ -852,19 +852,24 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('list url (category and tag)', service_entry_list_url('news', null, 1, 'php'), '/entry/category/news/');
 }
 
-// 公開側のタグのリンク先のテスト
+// 公開側のカテゴリーとタグのリンク先のテスト
 {
-    $tag_entry = [
-        'type_code' => 'entry',
-        'tag_sets'  => [
+    $set_entry = [
+        'type_code'     => 'entry',
+        'category_sets' => [
+            ['category_code' => 'news', 'category_name' => 'ニュース'],
+        ],
+        'tag_sets'      => [
             ['tag_code' => 'php', 'tag_name' => 'PHP'],
         ],
     ];
 
     // 結果（エントリーはエントリーの一覧、ほかの型は検索）
-    test_equals('tag urls (entry)', service_entry_tag_urls($tag_entry)['tag_sets'][0]['url'], '/entry/tag/php/');
-    test_equals('tag urls (page)', service_entry_tag_urls(['type_code' => 'page'] + $tag_entry)['tag_sets'][0]['url'], '/search?tags[]=php');
-    test_equals('tag urls (none)', service_entry_tag_urls(['type_code' => 'entry', 'tag_sets' => []]), ['type_code' => 'entry', 'tag_sets' => []]);
+    test_equals('set urls (entry category)', service_entry_set_urls($set_entry)['category_sets'][0]['url'], '/entry/category/news/');
+    test_equals('set urls (entry tag)', service_entry_set_urls($set_entry)['tag_sets'][0]['url'], '/entry/tag/php/');
+    test_equals('set urls (page category)', service_entry_set_urls(['type_code' => 'page'] + $set_entry)['category_sets'][0]['url'], '/search?categories[]=news');
+    test_equals('set urls (page tag)', service_entry_set_urls(['type_code' => 'page'] + $set_entry)['tag_sets'][0]['url'], '/search?tags[]=php');
+    test_equals('set urls (none)', service_entry_set_urls(['type_code' => 'entry', 'category_sets' => [], 'tag_sets' => []]), ['type_code' => 'entry', 'category_sets' => [], 'tag_sets' => []]);
 }
 
 // 公開側のエントリー一覧のパスの解析テスト

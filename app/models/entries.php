@@ -21,7 +21,7 @@ function select_entries($queries, $options = [])
     if ($options['associate'] === true) {
         // 関連するデータを取得
         if (!isset($queries['select'])) {
-            $queries['select'] = 'DISTINCT entries.*, '
+            $queries['select'] = 'entries.*, '
                                . 'types.id AS type_id, '
                                . 'types.code AS type_code, '
                                . 'types.name AS type_name, '
@@ -29,11 +29,7 @@ function select_entries($queries, $options = [])
         }
 
         $queries['from'] = DATABASE_PREFIX . 'entries AS entries '
-                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'types AS types ON entries.type_id = types.id '
-                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'field_sets AS field_sets ON entries.id = field_sets.entry_id '
-                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'fields AS fields ON fields.id = field_sets.field_id '
-                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'category_sets AS category_sets ON entries.id = category_sets.entry_id '
-                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'attribute_sets AS attribute_sets ON entries.id = attribute_sets.entry_id';
+                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'types AS types ON entries.type_id = types.id';
 
         // 削除済みデータは取得しない
         if (!isset($queries['where'])) {
@@ -120,9 +116,9 @@ function insert_entries($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : [],
-        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : [],
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : null,
+        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : null,
+        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
         'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
         'files'          => isset($options['files'])          ? $options['files']          : [],
         'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
@@ -173,7 +169,7 @@ function insert_entries($queries, $options = [])
     }
 
     if (isset($options['tag_sets'])) {
-        // 関連するタグを更新（渡されたときだけ）
+        // 関連するタグを更新
         model('set_tag_entries', $entry_id, $options['tag_sets']);
     }
 
@@ -198,9 +194,9 @@ function update_entries($queries, $options = [])
     $queries = db_placeholder($queries);
     $options = [
         'id'             => isset($options['id'])             ? $options['id']             : null,
-        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : [],
-        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : [],
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : null,
+        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : null,
+        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
         'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
         'files'          => isset($options['files'])          ? $options['files']          : [],
         'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
@@ -228,23 +224,23 @@ function update_entries($queries, $options = [])
     // IDを取得
     $id = $options['id'];
 
-    if (isset($options['field_sets'])) {
+    if (isset($options['field_sets']) && $id) {
         // 関連するフィールドを更新
         model('set_field_entries', $id, $options['field_sets']);
     }
 
-    if (isset($options['category_sets'])) {
+    if (isset($options['category_sets']) && $id) {
         // 関連するカテゴリーを更新
         model('set_category_entries', $id, $options['category_sets']);
     }
 
-    if (isset($options['attribute_sets'])) {
+    if (isset($options['attribute_sets']) && $id) {
         // 関連する属性を更新
         model('set_attribute_entries', $id, $options['attribute_sets']);
     }
 
     if (isset($options['tag_sets']) && $id) {
-        // 関連するタグを更新（渡されたときだけ。カテゴリーなどと違い、渡さなければ今のタグを残す）
+        // 関連するタグを更新
         model('set_tag_entries', $id, $options['tag_sets']);
     }
 
@@ -739,29 +735,35 @@ function filter_entries($queries, $options = [])
 
         // フィールドを取得
         if (isset($queries['field_sets'])) {
-            if (is_array($queries['field_sets'])) {
-                $fields = [];
+            if (is_array($queries['field_sets']) && !empty($queries['field_sets'])) {
+                $field_ids = [];
                 foreach ($queries['field_sets'] as $field_set) {
-                    $fields[] = 'field_sets.field_id = ' . db_escape($field_set);
-                    $pagers[] = 'field_sets[]=' . rawurlencode($field_set);
+                    if (!is_scalar($field_set)) {
+                        continue;
+                    }
+                    $field_ids[] = intval($field_set);
+                    $pagers[]    = 'field_sets[]=' . rawurlencode($field_set);
                 }
-                $wheres[] = '(' . implode(' OR ', $fields) . ')';
+                $wheres[] = 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'field_sets AS field_sets WHERE field_sets.entry_id = entries.id AND field_sets.field_id IN(' . (empty($field_ids) ? 0 : implode(',', array_unique($field_ids))) . '))';
             }
         }
 
         // カテゴリーを取得
         if (isset($queries['category_sets'])) {
-            if (is_array($queries['category_sets'])) {
-                $categories = [];
+            if (is_array($queries['category_sets']) && !empty($queries['category_sets'])) {
+                $category_ids = [];
                 foreach ($queries['category_sets'] as $category_set) {
-                    $categories[] = 'category_sets.category_id = ' . db_escape($category_set);
-                    $pagers[]     = 'category_sets[]=' . rawurlencode($category_set);
+                    if (!is_scalar($category_set)) {
+                        continue;
+                    }
+                    $category_ids[] = intval($category_set);
+                    $pagers[]       = 'category_sets[]=' . rawurlencode($category_set);
                 }
-                $wheres[] = '(' . implode(' OR ', $categories) . ')';
+                $wheres[] = 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id IN(' . (empty($category_ids) ? 0 : implode(',', array_unique($category_ids))) . '))';
             }
         }
 
-        // タグを取得（どれかのタグが付いたもの。JOIN せずに EXISTS で探す）
+        // タグを取得
         if (isset($queries['tag_sets'])) {
             if (is_array($queries['tag_sets'])) {
                 $tag_ids = [];

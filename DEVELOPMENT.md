@@ -391,7 +391,10 @@ $categories = model('select_categories', [
 - **ユーザーの入力値は、必ずプレースホルダーで渡します。** `where` に `[SQL, [名前 => 値]]` の形で書くと、`:名前` の部分がエスケープされて埋め込まれます。
 - `values`/`set` の値は自動でエスケープされます。**SQL式をそのまま書きたいときは配列にします**(`'code' => ['CONCAT(\'DELETED \', code)']`)。
 - **`values`/`set` に空文字 `''` を渡すと `NULL` になります。**
-- 取得で `'associate' => true` を付けると、関連テーブルを JOIN した結果が返ります(`categories` なら `types.name AS type_name` など)。`associate` は取得だけのオプションで、削除には使いません(下記)。
+- 取得で `'associate' => true` を付けると、関連テーブルを JOIN した結果が返ります(`categories` なら `types.name AS type_name` など)。
+  - **JOIN するのは、1行につき1件だけ決まる親(持ち主)のテーブルだけです**(カテゴリー・フィールドの `types`、お問い合わせの `users`、コメントの `entries`・`types`・`contacts`・`users` など)。行が増えないので、件数は `COUNT(*)` で数えられ、`DISTINCT` も要りません。
+  - **1行に複数件くっつくひも付け(`*_sets`)は JOIN しません。** 取得した後で、配列として結果に付けます(エントリーの `category_sets`、ユーザーの `attribute_sets` など)。ひも付けで絞り込むときは `EXISTS` で書きます(→ [ひも付けの保存と絞り込み](#ひも付けの保存と絞り込み))。
+  - 自分でモデルを書くときも、この決まりに合わせます。`associate` は取得だけのオプションで、削除には使いません(下記)。
 - **削除は論理削除です。** `deleted` 列に日時が入り、`select_*` は削除済みの行を返しません。重複チェックでぶつからないよう、`code` などの先頭には `DELETED <日時> ` が付きます。物理削除したいときは `['softdelete' => false]` を渡します。
   - 接頭辞が付くのは**重複を確認する列だけ**です(`code`、ユーザーは `username` と `email`)。そのため、**削除したものと同じコードやメールアドレスで登録し直せます。**
   - **元に戻す仕組みはありません。** `deleted` を空に戻す処理は本体にないので、論理削除は「一覧から隠して記録を残す」ためのものと考えてください。
@@ -595,13 +598,40 @@ types(型) ─< entries(エントリー) ─────────────
   - `validation` を `required` にすると必須になります。
   - **複数選べる種類の値は、改行区切りで1つの `field_sets.text` に入ります。**
   - **画像 / ファイルアップロードの値はファイル名で、入力欄ではなくアップロードで登録されます。** そのため、エントリーを保存してもこの2種類のひも付けは消えません。
-- **`categories` / `category_sets`:** 型ごとの分類と、エントリーとのひも付けです。
+- **`categories` / `category_sets`:** 型ごとの分類と、エントリーとのひも付けです。コードは、型をまたいで重複できません。
+  - 公開側のリンク先は、`service_entry_set_urls()`([app/services/entry.php](app/services/entry.php))が `category_sets`・`tag_sets` の各行に `url` として入れます。エントリーの型はエントリー一覧(`/entry/category/<コード>/`・`/entry/tag/<コード>/`)、それ以外の型(ページ・プラグインの型)は検索(`/search?categories[]=<コード>`・`/search?tags[]=<コード>`)です。ZIPファイルに出力するときは、検索が無いので、それ以外の型の `url` は `null` になります(ビューではリンクにしない)。
 - **`tags` / `tag_sets`:** タグと、エントリーとのひも付けです。カテゴリーと違って**型を問わず**、どの型のエントリーにも付けられます。管理画面の「タグ管理」で登録したタグから選びます。
   - コードは必須で、使える文字はカテゴリーと同じです(`/` は使えません)。**名前も重複できません**(型で分けないので、同じ名前だと選ぶときに見分けられないため。照合順序が `utf8mb4_general_ci` なので、`PHP` と `php` も重複になります)。
-  - **`insert_entries()`・`update_entries()` のオプション `tag_sets` は、渡したときだけ置き換えます**(既定は `null`)。カテゴリーなどは渡さないと消える作りですが、タグの入力欄を持たない画面(プラグインの画面など)から保存しても、付いているタグが消えないようにしています。外すときは空の配列を渡します。
-  - 絞り込み(`filter_entries()` の `tag_sets`)は JOIN ではなく `EXISTS` で探します。複数のタグを指定すると、**どれか1つが付いているもの**(OR)を探します。
-  - 公開側のリンク先は `service_entry_tag_urls()`([app/services/entry.php](app/services/entry.php))が `tag_sets` の各行に `url` として入れます。エントリーの型はエントリー一覧(`/entry/tag/<コード>/`)、それ以外の型(ページ・プラグインの型)は検索(`/search?tags[]=<コード>`)です。ZIPファイルに出力するときは、検索が無いので `url` が `null` になります(ビューではリンクにしない)。
+  - 保存のときのひも付けの扱い(渡したときだけ置き換える)と、絞り込みの書き方(`EXISTS`)は、カテゴリーなどと同じです(→ [ひも付けの保存と絞り込み](#ひも付けの保存と絞り込み))。複数のタグを指定すると、**どれか1つが付いているもの**(OR)を探します。
+  - 公開側のリンク先は、カテゴリーと同じく `service_entry_set_urls()` が入れます(→ 上の `categories`)。
   - 管理画面のメニューの「タグ管理」は、設定「メニュー設定」の `menu_admin_tag` で表示します(**初期値は表示しない**)。投稿者も使えます。
+
+### ひも付けの保存と絞り込み
+
+エントリーのひも付け(`field_sets`・`category_sets`・`attribute_sets`・`tag_sets`)と、ユーザーの属性(`attribute_sets`)の扱いです。
+
+- **保存のオプションは、渡したときだけ置き換えます**(`insert_entries()`・`update_entries()`・`service_entry_update()`・`insert_users()`・`update_users()`・`service_user_update()`。既定は `null`)。渡さなければ今のまま残るので、入力欄を持たない画面(承認・並び替え・プラグインの画面など)から保存しても消えません。外すときは空の配列を渡します。
+  - 更新で置き換えるのは、オプションの `id` を渡したときだけです(`where` の条件だけで更新するときは、ひも付けを渡しても変わりません)。
+- **`select_entries()`・`select_users()` の `associate` は、ひも付けを JOIN しません。** エントリーで JOIN するのは `types` だけ(ユーザーは JOIN しない)で、ひも付けは取得した後で `field_sets`・`category_sets`・`attribute_sets`・`tag_sets` の配列として付きます。1件が1行で返るので、件数は `COUNT(*)` で数えられます(`DISTINCT` は要りません)。
+- **そのため、`where` にひも付けの表(`category_sets.category_id` など)を直接書くことはできません。** ひも付けで絞り込むときは `EXISTS` で書きます。`filter_entries()` の `category_sets`・`field_sets`・`tag_sets` も、この形で組み立てています。
+
+  ```php
+  // カテゴリー3が付いた記事
+  'where' => 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id = 3)',
+
+  // フィールド5の値に「東京」を含む記事(値はプレースホルダーで渡す)
+  'where' => [
+      'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'field_sets AS field_sets WHERE field_sets.entry_id = entries.id AND field_sets.field_id = 5 AND field_sets.text LIKE :text)',
+      [
+          'text' => '%東京%',
+      ],
+  ],
+  ```
+
+  - `EXISTS` を `AND` で並べると、「カテゴリー3とカテゴリー4の両方が付いた記事」のような条件も書けます。
+  - フィールドの値で並べ替えるときは、`order_by` に副問い合わせを書きます(`(SELECT text FROM ... WHERE field_sets.entry_id = entries.id AND field_sets.field_id = 5)`)。
+
+### 公開側での取得
 
 **公開側でエントリーを取得するときは、`model('select_entries', ...)` ではなく `service_entry_select_published('<型コード>', $queries)` を使ってください。**
 ログインユーザーの権限・属性、公開範囲、公開期間、承認状態をまとめて判定し、パスワード認証前の本文も伏せてくれます([app/services/entry.php](app/services/entry.php))。
@@ -692,10 +722,11 @@ types(型) ─< entries(エントリー) ─────────────
 
 ### 検索
 
-`/search` は、型をまたいでエントリーを探す画面です。条件はキーワード・対象の型・タグ・日時の範囲で、結果は型をまたいで日時の新しい順に並びます。処理は [app/controllers/search/index.php](app/controllers/search/index.php) です。
+`/search` は、型をまたいでエントリーを探す画面です。条件はキーワード・対象の型・カテゴリー・タグ・日時の範囲で、結果は型をまたいで日時の新しい順に並びます。処理は [app/controllers/search/index.php](app/controllers/search/index.php) です。
 
 - **対象にできる型は、本体と有効なプラグインの `data` に書いた型です**(`service_entry_search_types()`)。`data` に `'search' => false` を書いた型は対象にしません(→ [10. プラグイン](#10-プラグイン))。何も選ばなければ、対象にできる型のすべてを探します。
-- タグは `tags[]=<タグのコード>` で指定します(IDではなくコード)。複数選ぶと、どれか1つが付いているものを探します。存在しないコードだけを指定したときは、何も見つかりません。キーワードが無くても、タグを指定すれば検索します。
+- カテゴリーは `categories[]=<カテゴリーのコード>`、タグは `tags[]=<タグのコード>` で指定します(IDではなくコード)。複数選ぶと、どれか1つが付いているものを探します(カテゴリーとタグの両方を指定したときは、両方に当てはまるもの)。存在しないコードだけを指定したときは、何も見つかりません。キーワードが無くても、カテゴリーかタグを指定すれば検索します。
+- カテゴリーの選択肢は、対象にできる型のカテゴリーです。カテゴリーのある型が2つ以上なら、型の名前で分けて並べます。
 - 条件は `filter_entries()`([app/models/entries.php](app/models/entries.php))で組み立て、取得は `service_entry_select_published()` に型の配列を渡します。公開範囲の判定はほかの公開側の画面と同じです。
 - **検索結果のページには `X-Robots-Tag: noindex` を付けます**(検索エンジンに、条件ごとの結果ページを登録させないため)。
 - 公開側のメニューに出すかは、設定「メニュー設定」の `menu_search` で選びます(初期値は表示する)。1ページの件数とページ送りの幅は、設定「表示件数設定」の `number_limit_search`・`number_width_search` です。ZIPファイルにHTMLを出力するときは、お問い合わせ・ログインと同じくメニューから外します。

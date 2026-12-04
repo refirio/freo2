@@ -20,7 +20,7 @@ function select_categories($queries, $options = [])
     if ($options['associate'] === true) {
         // 関連するデータを取得
         if (!isset($queries['select'])) {
-            $queries['select'] = 'DISTINCT categories.*, '
+            $queries['select'] = 'categories.*, '
                                . 'types.code AS type_code, '
                                . 'types.name AS type_name, '
                                . 'types.sort AS type_sort';

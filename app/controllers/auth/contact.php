@@ -28,7 +28,7 @@ $_view['contacts'] = model('select_contacts', [
 ]);
 
 $contact_count = model('select_contacts', [
-    'select' => 'COUNT(DISTINCT contacts.id) AS count',
+    'select' => 'COUNT(*) AS count',
 ], [
     'associate' => true,
 ]);

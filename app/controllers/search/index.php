@@ -24,6 +24,37 @@ if (isset($_GET['types']) && is_array($_GET['types'])) {
 }
 $targets = empty($types) ? array_keys($_view['search_types']) : $types;
 
+// カテゴリー（検索できる型のもの。コードで指定する。どれかのカテゴリーが付いたもの）
+$_view['categories'] = [];
+$categories = model('select_categories', [
+    'order_by' => 'categories.sort, categories.id',
+], [
+    'associate' => true,
+]);
+foreach ($categories as $category) {
+    if (isset($_view['search_types'][$category['type_code']])) {
+        $_view['categories'][$category['type_code']][] = $category;
+    }
+}
+
+$category_codes = [];
+$category_ids   = [];
+if (isset($_GET['categories']) && is_array($_GET['categories'])) {
+    $category_ids_by_code = [];
+    foreach ($_view['categories'] as $type_categories) {
+        $category_ids_by_code += array_column($type_categories, 'id', 'code');
+    }
+    foreach ($_GET['categories'] as $category_code) {
+        if (!is_string($category_code) || in_array($category_code, $category_codes, true)) {
+            continue;
+        }
+        $category_codes[] = $category_code;
+        if (isset($category_ids_by_code[$category_code])) {
+            $category_ids[] = $category_ids_by_code[$category_code];
+        }
+    }
+}
+
 // タグ（コードで指定する。どれかのタグが付いたもの）
 $_view['tags'] = model('select_tags', [
     'order_by' => 'tags.sort, tags.id',
@@ -44,8 +75,8 @@ if (isset($_GET['tags']) && is_array($_GET['tags'])) {
     }
 }
 
-// 検索したか（フォームは必ず keyword を送る。記事のタグのリンクは tags だけを送る。キーワードが空でも、ほかの条件で新しい順に出す）
-$_view['searched'] = isset($_GET['keyword']) || !empty($tag_codes);
+// 検索したか（フォームは必ず keyword を送る。記事のカテゴリー・タグのリンクは categories・tags だけを送る。キーワードが空でも、ほかの条件で新しい順に出す）
+$_view['searched'] = isset($_GET['keyword']) || !empty($category_codes) || !empty($tag_codes);
 
 // 絞り込み条件を初期化（フォームに出すため、文字列でない値は空にする）
 foreach (['keyword', 'datetime_begin', 'datetime_end'] as $key) {
@@ -53,8 +84,9 @@ foreach (['keyword', 'datetime_begin', 'datetime_end'] as $key) {
         $_GET[$key] = '';
     }
 }
-$_GET['types'] = $types;
-$_GET['tags']  = $tag_codes;
+$_GET['types']      = $types;
+$_GET['categories'] = $category_codes;
+$_GET['tags']       = $tag_codes;
 
 // ページを取得
 if (isset($_GET['page']) && is_string($_GET['page'])) {
@@ -70,11 +102,12 @@ $_view['search_pager'] = null;
 
 if ($_view['searched']) {
     // 絞り込み条件を作成（公開側なので、パスワード認証の記事は認証済みのものだけ本文を照合する）
-    // 指定したタグが1つも無ければ、何も見つからないようにする（タグの条件を外すと、すべてが見つかるため）
+    // 指定したカテゴリー・タグが1つも無ければ、何も見つからないようにする（条件を外すと、すべてが見つかるため）
     $filters = model('filter_entries', [
         'keyword'        => $_GET['keyword'],
         'datetime_begin' => $_GET['datetime_begin'],
         'datetime_end'   => $_GET['datetime_end'],
+        'category_sets'  => empty($category_codes) ? [] : (empty($category_ids) ? [0] : $category_ids),
         'tag_sets'       => empty($tag_codes) ? [] : (empty($tag_ids) ? [0] : $tag_ids),
     ], [
         'associate' => true,
@@ -101,7 +134,7 @@ if ($_view['searched']) {
     }
 
     $entry_count = service_entry_select_published($targets, [
-        'select' => 'COUNT(DISTINCT entries.id) AS count',
+        'select' => 'COUNT(*) AS count',
         'where'  => $filters['where'],
     ]);
     $_view['entry_count'] = $entry_count[0]['count'];
@@ -116,6 +149,9 @@ if ($_view['searched']) {
     }
     foreach ($types as $type) {
         $pagers[] = 'types[]=' . rawurlencode($type);
+    }
+    foreach ($category_codes as $category_code) {
+        $pagers[] = 'categories[]=' . rawurlencode($category_code);
     }
     foreach ($tag_codes as $tag_code) {
         $pagers[] = 'tags[]=' . rawurlencode($tag_code);

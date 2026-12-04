@@ -954,6 +954,96 @@ foreach (['テスト属性1', 'テスト属性2'] as $index => $name) {
 
     test_equals('set attribute users (replaced)', count($attribute_sets), 1);
     test_equals('set attribute users (replaced attribute_id)', intval($attribute_sets[0]['attribute_id']), $attribute_ids[1]);
+
+    // 更新（ひも付けを渡さなければ、今のまま）
+    model('update_users', [
+        'set'   => [
+            'name' => 'テスト太郎',
+        ],
+        'where' => [
+            'id = :id',
+            [
+                'id' => $inserted_id,
+            ],
+        ],
+    ], [
+        'id' => $inserted_id,
+    ]);
+
+    $attribute_sets = model('select_attribute_sets', [
+        'where' => 'user_id = ' . intval($inserted_id),
+    ]);
+
+    test_equals('set attribute users (not given)', count($attribute_sets), 1);
+
+    // 更新（id を渡さなければ、ひも付けを渡しても置き換えない）
+    model('update_users', [
+        'set'   => [
+            'name' => 'テスト太郎',
+        ],
+        'where' => [
+            'id = :id',
+            [
+                'id' => $inserted_id,
+            ],
+        ],
+    ], [
+        'attribute_sets' => [],
+    ]);
+
+    $attribute_sets = model('select_attribute_sets', [
+        'where' => 'user_id = ' . intval($inserted_id),
+    ]);
+
+    test_equals('set attribute users (no id)', count($attribute_sets), 1);
+
+    // 取得（属性が2つあっても1行で返り、件数も1件。ひも付けは JOIN しない）
+    model('update_users', [
+        'set'   => [
+            'name' => 'テスト太郎',
+        ],
+        'where' => [
+            'id = :id',
+            [
+                'id' => $inserted_id,
+            ],
+        ],
+    ], [
+        'id'             => $inserted_id,
+        'attribute_sets' => [$attribute_ids[0], $attribute_ids[1]],
+    ]);
+
+    $users = model('select_users', [
+        'where' => 'users.id = ' . intval($inserted_id),
+    ], [
+        'associate' => true,
+    ]);
+    $user_count = model('select_users', [
+        'select' => 'COUNT(*) AS count',
+        'where'  => 'users.id = ' . intval($inserted_id),
+    ], [
+        'associate' => true,
+    ]);
+
+    test_equals('select users associate (one row)', count($users), 1);
+    test_equals('select users associate (attribute_sets)', count($users[0]['attribute_sets']), 2);
+    test_equals('select users associate (count)', intval($user_count[0]['count']), 1);
+
+    // 後のテストのために、属性を1つに戻す
+    model('update_users', [
+        'set'   => [
+            'name' => 'テスト太郎',
+        ],
+        'where' => [
+            'id = :id',
+            [
+                'id' => $inserted_id,
+            ],
+        ],
+    ], [
+        'id'             => $inserted_id,
+        'attribute_sets' => [$attribute_ids[1]],
+    ]);
 }
 
 // 関連データの取得テスト

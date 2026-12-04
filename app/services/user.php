@@ -41,7 +41,7 @@ function service_user_update($queries, $options = [])
     $options = [
         'id'             => isset($options['id'])             ? $options['id']             : null,
         'update'         => isset($options['update'])         ? $options['update']         : null,
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
     ];
 
     // 最終編集日時を確認

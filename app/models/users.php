@@ -20,11 +20,10 @@ function select_users($queries, $options = [])
     if ($options['associate'] === true) {
         // 関連するデータを取得
         if (!isset($queries['select'])) {
-            $queries['select'] = 'DISTINCT users.*';
+            $queries['select'] = 'users.*';
         }
 
-        $queries['from'] = DATABASE_PREFIX . 'users AS users '
-                         . 'LEFT JOIN ' . DATABASE_PREFIX . 'attribute_sets AS attribute_sets ON users.id = attribute_sets.user_id';
+        $queries['from'] = DATABASE_PREFIX . 'users AS users';
 
         // 削除済みデータは取得しない
         if (!isset($queries['where'])) {
@@ -80,8 +79,9 @@ function select_users($queries, $options = [])
 function insert_users($queries, $options = [])
 {
     $queries = db_placeholder($queries);
+
     $options = [
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : [],
+        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
     ];
 
     // 初期値を取得
@@ -133,6 +133,11 @@ function update_users($queries, $options = [])
 {
     $queries = db_placeholder($queries);
 
+    $options = [
+        'id'             => isset($options['id'])             ? $options['id']             : null,
+        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
+    ];
+
     // 初期値を取得
     $defaults = model('default_users');
 
@@ -155,7 +160,7 @@ function update_users($queries, $options = [])
     // IDを取得
     $id = $options['id'];
 
-    if (isset($options['attribute_sets'])) {
+    if (isset($options['attribute_sets']) && $id) {
         // 関連する属性を更新
         model('set_attribute_users', $id, $options['attribute_sets']);
     }

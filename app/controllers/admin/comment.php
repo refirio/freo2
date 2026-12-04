@@ -51,7 +51,7 @@ foreach ($_view['comments'] as $index => $comment) {
 }
 
 $comment_count = model('select_comments', [
-    'select' => 'COUNT(DISTINCT comments.id) AS count',
+    'select' => 'COUNT(*) AS count',
     'where'  => $filters['where'],
 ], [
     'associate' => true,

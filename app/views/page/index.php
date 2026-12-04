@@ -5,15 +5,19 @@
         <?php e($GLOBALS['setting']['text_page_index']) ?>
 
         <?php if (!empty($_view['entry']['category_sets'])) : ?>
-        <div class="category mb-4">
+        <div class="category mb-3">
             <?php foreach ($_view['entry']['category_sets'] as $category_sets) : ?>
+            <?php if ($category_sets['url'] === null) : ?>
             <span class="badge text-light bg-secondary"><?php h($category_sets['category_name']) ?></span>
+            <?php else : ?>
+            <a href="<?php t(MAIN_FILE . $category_sets['url']) ?>" class="badge text-light bg-secondary text-decoration-none"><?php h($category_sets['category_name']) ?></a>
+            <?php endif ?>
             <?php endforeach ?>
         </div>
         <?php endif ?>
 
         <?php if (!empty($_view['entry']['tag_sets'])) : ?>
-        <div class="tag mb-4">
+        <div class="tag mb-3">
             <?php foreach ($_view['entry']['tag_sets'] as $tag_sets) : ?>
             <?php if ($tag_sets['url'] === null) : ?>
             <span class="badge rounded-pill text-dark bg-light border"><?php h($tag_sets['tag_name']) ?></span>

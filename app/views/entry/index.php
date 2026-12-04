@@ -8,15 +8,15 @@
         <h3 class="h4 mb-3"><?php h($entry['title']) ?> <time datetime="<?php h(localdate('Y-m-d', $entry['datetime'])) ?>" class="d-block mt-1 text-secondary fs-6"><?php h(localdate('Y/m/d', $entry['datetime'])) ?></time></h3>
 
         <?php if (!empty($entry['category_sets'])) : ?>
-        <div class="category mb-4">
+        <div class="category mb-3">
             <?php foreach ($entry['category_sets'] as $category_sets) : ?>
-            <span class="badge text-light bg-secondary"><?php h($category_sets['category_name']) ?></span>
+            <a href="<?php t(MAIN_FILE . $category_sets['url']) ?>" class="badge text-light bg-secondary text-decoration-none"><?php h($category_sets['category_name']) ?></a>
             <?php endforeach ?>
         </div>
         <?php endif ?>
 
         <?php if (!empty($entry['tag_sets'])) : ?>
-        <div class="tag mb-4">
+        <div class="tag mb-3">
             <?php foreach ($entry['tag_sets'] as $tag_sets) : ?>
             <a href="<?php t(MAIN_FILE . $tag_sets['url']) ?>" class="badge rounded-pill text-dark bg-light border text-decoration-none"><?php h($tag_sets['tag_name']) ?></a>
             <?php endforeach ?>

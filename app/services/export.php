@@ -149,7 +149,7 @@ function service_export_urls($target = 'directory')
     $limit = max(1, intval($GLOBALS['setting']['number_limit_entry']));
 
     $counts = service_export_select_published('entry', [
-        'select' => 'COUNT(DISTINCT entries.id) AS count',
+        'select' => 'COUNT(*) AS count',
     ]);
     for ($i = 1; $i <= max(1, ceil($counts[0]['count'] / $limit)); $i++) {
         $urls[] = service_entry_list_url(null, null, $i);
@@ -163,8 +163,8 @@ function service_export_urls($target = 'directory')
     ]);
     foreach ($categories as $category) {
         $counts = service_export_select_published('entry', [
-            'select' => 'COUNT(DISTINCT entries.id) AS count',
-            'where'  => 'category_sets.category_id = ' . intval($category['id']),
+            'select' => 'COUNT(*) AS count',
+            'where'  => 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id = ' . intval($category['id']) . ')',
         ]);
         for ($i = 1; $i <= max(1, ceil($counts[0]['count'] / $limit)); $i++) {
             $urls[] = service_entry_list_url($category['code'], null, $i);
@@ -176,7 +176,7 @@ function service_export_urls($target = 'directory')
     ]);
     foreach ($tags as $tag) {
         $counts = service_export_select_published('entry', [
-            'select' => 'COUNT(DISTINCT entries.id) AS count',
+            'select' => 'COUNT(*) AS count',
             'where'  => 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'tag_sets AS tag_sets WHERE tag_sets.entry_id = entries.id AND tag_sets.tag_id = ' . intval($tag['id']) . ')',
         ]);
         for ($i = 1; $i <= max(1, ceil($counts[0]['count'] / $limit)); $i++) {
@@ -185,7 +185,7 @@ function service_export_urls($target = 'directory')
     }
 
     $archives = service_export_select_published('entry', [
-        'select'   => 'DATE_FORMAT(entries.datetime, ' . db_escape('%Y-%m') . ') AS month, COUNT(DISTINCT entries.id) AS count',
+        'select'   => 'DATE_FORMAT(entries.datetime, ' . db_escape('%Y-%m') . ') AS month, COUNT(*) AS count',
         'group_by' => 'month',
         'order_by' => 'month DESC',
     ]);
@@ -737,7 +737,7 @@ function service_export_check($target = 'directory')
     $now = localdate('Y-m-d H:i:s');
 
     $entries = model('select_entries', [
-        'select' => 'COUNT(DISTINCT entries.id) AS count',
+        'select' => 'COUNT(*) AS count',
         'where'  => 'entries.public != ' . db_escape('all'),
     ], [
         'associate' => true,
@@ -756,11 +756,11 @@ function service_export_check($target = 'directory')
         $notices[] = 'フォームのあるページ（コメントを受け付けているエントリー・ページなど）は出力せず、PHPで表示します。';
     } else {
         $entries = service_export_select_published('entry', [
-            'select' => 'COUNT(DISTINCT entries.id) AS count',
+            'select' => 'COUNT(*) AS count',
             'where'  => 'entries.comment != ' . db_escape('closed'),
         ]);
         $pages = service_export_select_published('page', [
-            'select' => 'COUNT(DISTINCT entries.id) AS count',
+            'select' => 'COUNT(*) AS count',
             'where'  => 'entries.comment != ' . db_escape('closed'),
         ]);
         if ($entries[0]['count'] + $pages[0]['count'] > 0) {
@@ -769,7 +769,7 @@ function service_export_check($target = 'directory')
     }
 
     $entries = model('select_entries', [
-        'select' => 'COUNT(DISTINCT entries.id) AS count',
+        'select' => 'COUNT(*) AS count',
         'where'  => [
             'entries.public = :public AND (entries.public_begin > :now OR entries.public_end > :now)',
             [

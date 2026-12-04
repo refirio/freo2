@@ -108,7 +108,7 @@ function service_dashboard_content()
         }
 
         $count = model('select_entries', [
-            'select' => 'COUNT(DISTINCT entries.id) AS count',
+            'select' => 'COUNT(*) AS count',
             'where'  => [
                 'types.code = :type',
                 [
@@ -121,7 +121,7 @@ function service_dashboard_content()
 
         $approve = (bool)app_data_setting($data, 'use_approve', false);
         $other   = model('select_entries', [
-            'select' => 'COUNT(DISTINCT entries.id) AS count',
+            'select' => 'COUNT(*) AS count',
             'where'  => [
                 'types.code = :type AND ' . ($approve ? 'entries.approved = 0' : 'entries.public = ' . db_escape('none')),
                 [
@@ -153,12 +153,12 @@ function service_dashboard_content()
 function service_dashboard_contact()
 {
     $count = model('select_contacts', [
-        'select' => 'COUNT(DISTINCT contacts.id) AS count',
+        'select' => 'COUNT(*) AS count',
     ], [
         'associate' => true,
     ]);
     $opened = model('select_contacts', [
-        'select' => 'COUNT(DISTINCT contacts.id) AS count',
+        'select' => 'COUNT(*) AS count',
         'where'  => 'contacts.status = ' . db_escape('opened'),
     ], [
         'associate' => true,
@@ -184,12 +184,12 @@ function service_dashboard_contact()
 function service_dashboard_user()
 {
     $count = model('select_users', [
-        'select' => 'COUNT(DISTINCT users.id) AS count',
+        'select' => 'COUNT(*) AS count',
     ], [
         'associate' => true,
     ]);
     $disabled = model('select_users', [
-        'select' => 'COUNT(DISTINCT users.id) AS count',
+        'select' => 'COUNT(*) AS count',
         'where'  => 'users.enabled = 0',
     ], [
         'associate' => true,
