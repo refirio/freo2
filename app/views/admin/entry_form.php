@@ -49,9 +49,9 @@
                             <?php if (!empty($_view['categories'])) : ?>
                             <div class="form-group mb-2">
                                 <label class="fw-bold">カテゴリー</label>
-                                <div id="validate_category_sets">
+                                <div id="validate_category_sets" class="category-tree">
                                     <?php foreach ($_view['categories'] as $category) : ?>
-                                    <label><input type="checkbox" name="category_sets[]" value="<?php t($category['id']) ?>" class="form-check-input"<?php in_array($category['id'], array_column($_view['entry']['category_sets'], 'category_id')) ? e(' checked="checked"') : '' ?>> <?php t($category['name']) ?></label><br>
+                                    <label<?php if ($category['depth'] > 0) : ?> style="margin-left: <?php t($category['depth'] * 1.5) ?>rem;"<?php endif ?>><input type="checkbox" name="category_sets[]" value="<?php t($category['id']) ?>" class="form-check-input" data-category-code="<?php t($category['code']) ?>"<?php if ($category['parent'] !== null) : ?> data-category-parent="<?php t($category['parent']) ?>"<?php endif ?><?php in_array($category['id'], array_column($_view['entry']['category_sets'], 'category_id')) ? e(' checked="checked"') : '' ?>> <?php t($category['name']) ?></label><br>
                                     <?php endforeach ?>
                                 </div>
                             </div>

@@ -842,6 +842,7 @@ $inserted_id = intval($entries[0]['id']);
     // 結果（1ページ目は page/ を付けない。カテゴリーと年月の両方を渡したらカテゴリーを使う）
     test_equals('list url', service_entry_list_url(), '/entry/');
     test_equals('list url (page)', service_entry_list_url(null, null, 2), '/entry/page/2/');
+    test_equals('list url (category tree)', service_entry_list_url('news/tech', null, 2), '/entry/category/news/tech/page/2/');
     test_equals('list url (category)', service_entry_list_url('news'), '/entry/category/news/');
     test_equals('list url (category page)', service_entry_list_url('news', null, 3), '/entry/category/news/page/3/');
     test_equals('list url (archive)', service_entry_list_url(null, '2026-10'), '/entry/archive/2026-10/');
@@ -883,7 +884,10 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('list parse (archive)', service_entry_list_parse(['archive', '2026-10', '']), ['category' => null, 'archive' => '2026-10', 'tag' => null, 'page' => 1]);
     test_equals('list parse (tag)', service_entry_list_parse(['tag', 'php', 'page', '2', '']), ['category' => null, 'archive' => null, 'tag' => 'php', 'page' => 2]);
     test_equals('list parse (tag only)', service_entry_list_parse(['tag', '']), null);
-    test_equals('list parse (category and tag)', service_entry_list_parse(['category', 'news', 'tag', 'php']), null);
+    // カテゴリーのコードは / で階層にできるので、category の後ろは page の手前までがコードになる（tag・archive もコードの一部）
+    test_equals('list parse (category and tag)', service_entry_list_parse(['category', 'news', 'tag', 'php']), ['category' => 'news/tag/php', 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list parse (category tree)', service_entry_list_parse(['category', 'news', 'tech', 'ai', '']), ['category' => 'news/tech/ai', 'archive' => null, 'tag' => null, 'page' => 1]);
+    test_equals('list parse (category tree page)', service_entry_list_parse(['category', 'news', 'tech', 'page', '2', '']), ['category' => 'news/tech', 'archive' => null, 'tag' => null, 'page' => 2]);
 
     // 結果（形が正しくなければ null）
     test_equals('list parse (unknown)', service_entry_list_parse(['foo']), null);
@@ -891,7 +895,8 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('list parse (archive format)', service_entry_list_parse(['archive', '2026-1']), null);
     test_equals('list parse (page zero)', service_entry_list_parse(['page', '0']), null);
     test_equals('list parse (page string)', service_entry_list_parse(['page', 'abc']), null);
-    test_equals('list parse (category and archive)', service_entry_list_parse(['category', 'news', 'archive', '2026-10']), null);
+    test_equals('list parse (category page only)', service_entry_list_parse(['category', 'page', '2']), null);
+    test_equals('list parse (category tree page string)', service_entry_list_parse(['category', 'news', 'tech', 'page', 'abc']), null);
     test_equals('list parse (page first)', service_entry_list_parse(['page', '2', 'category', 'news']), null);
     test_equals('list parse (extra)', service_entry_list_parse(['category', 'news', 'page', '2', 'foo']), null);
 }

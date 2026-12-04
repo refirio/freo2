@@ -9,7 +9,18 @@
             <nav style="--bs-breadcrumb-divider: '>';">
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/">ホーム</a></li>
+                    <?php if ($_view['parent'] === null) : ?>
                     <li class="breadcrumb-item active"><?php h($_view['title']) ?></li>
+                    <?php else : ?>
+                    <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/category"><?php h($_view['title']) ?></a></li>
+                    <?php foreach ($_view['parents'] as $parent) : ?>
+                    <?php if ($parent['code'] === $_view['parent']) : ?>
+                    <li class="breadcrumb-item active"><?php h(truncate($parent['name'], 20)) ?></li>
+                    <?php else : ?>
+                    <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/category?parent=<?php t(rawurlencode($parent['code'])) ?>"><?php h(truncate($parent['name'], 20)) ?></a></li>
+                    <?php endif ?>
+                    <?php endforeach ?>
+                    <?php endif ?>
                 </ol>
             </nav>
         </div>
@@ -18,7 +29,7 @@
             <div class="card-header heading"><?php h($_view['title']) ?></div>
             <div class="card-body">
                 <p>エントリーの分類を管理します。</p>
-                <p><a href="<?php t(MAIN_FILE) ?>/admin/category_form" class="btn btn-primary">カテゴリー登録</a></p>
+                <p><a href="<?php t(MAIN_FILE) ?>/admin/category_form<?php if ($_view['parent'] !== null) : ?>?parent=<?php t(rawurlencode($_view['parent'])) ?><?php endif ?>" class="btn btn-primary">カテゴリー登録</a></p>
                 <?php if (isset($_GET['ok'])) : ?>
                 <div class="alert alert-success">
                     <svg class="bi flex-shrink-0 me-2" width="24" height="24"><use xlink:href="#symbol-exclamation-triangle-fill"/></svg>
@@ -39,7 +50,7 @@
                 </div>
                 <?php endif ?>
 
-                <form action="<?php t(MAIN_FILE) ?>/admin/category_sort" method="post" id="sortable">
+                <form action="<?php t(MAIN_FILE) ?>/admin/category_sort<?php if ($_view['parent'] !== null) : ?>?parent=<?php t(rawurlencode($_view['parent'])) ?><?php endif ?>" method="post" id="sortable">
                     <input type="hidden" name="_token" value="<?php t($_view['token']) ?>" class="token">
                     <table class="table table-bordered">
                         <thead>
@@ -65,7 +76,13 @@
                             <tr id="sort_<?php h($category['id']) ?>">
                                 <td><?php h($category['type_name']) ?></td>
                                 <td class="d-none d-md-table-cell"><code class="text-dark"><?php h(truncate($category['code'], 50)) ?></code></td>
-                                <td><?php h(truncate($category['name'], 50)) ?></td>
+                                <td>
+                                    <?php if (isset($_view['children'][$category['code']])) : ?>
+                                    <a href="<?php t(MAIN_FILE) ?>/admin/category?parent=<?php t(rawurlencode($category['code'])) ?>" class="text-dark"><?php h(truncate($category['name'], 50)) ?></a>
+                                    <?php else : ?>
+                                    <?php h(truncate($category['name'], 50)) ?>
+                                    <?php endif ?>
+                                </td>
                                 <td><span class="handle text-nowrap"><svg class="bi flex-shrink-0 me-1 mb-1" width="16" height="16"><use xlink:href="#symbol-arrow-down-up"/></svg></span></td>
                                 <td><a href="<?php t(MAIN_FILE) ?>/admin/category_form?id=<?php t($category['id']) ?>" class="btn btn-primary btn-sm text-nowrap">編集</a></td>
                             </tr>

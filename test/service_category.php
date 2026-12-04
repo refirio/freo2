@@ -313,6 +313,83 @@ db_rollback();
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'categories;');
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'logs;');
 
+// トランザクションを開始
+db_transaction();
+
+// 階層のテスト
+{
+    // データ（並び順は、兄弟の中の順に効く。news/tech/ai の親は、途中の news/tech があるので news/tech。books/novel/sf は books/novel が無いので books。page の型（2）の news/sports は、エントリーの型の news を親にしない）
+    foreach ([
+        [1, 'news',          'ニュース', 2],
+        [1, 'news/tech/ai',  'AI',       1],
+        [1, 'books/novel/sf', 'SF',      4],
+        [1, 'news/tech',     '技術',     3],
+        [1, 'books',         '本',       1],
+        [1, 'news/life',     '生活',     2],
+        [2, 'news/sports',   'スポーツ', 5],
+    ] as list($type_id, $code, $name, $sort)) {
+        model('insert_categories', [
+            'values' => [
+                'type_id' => $type_id,
+                'code'    => $code,
+                'name'    => $name,
+                'sort'    => $sort,
+            ],
+        ]);
+    }
+
+    // 確認
+    $categories = service_category_tree(model('select_categories', [
+        'order_by' => 'sort, id',
+    ]));
+
+    // 結果（親の直後に子を並べ、兄弟は並び順のまま）
+    test_equals('category tree order', array_column($categories, 'code'), ['books', 'books/novel/sf', 'news', 'news/life', 'news/tech', 'news/tech/ai', 'news/sports']);
+    test_equals('category tree parent', array_column($categories, 'parent', 'code'), [
+        'books'          => null,
+        'books/novel/sf' => 'books',
+        'news'           => null,
+        'news/life'      => 'news',
+        'news/tech'      => 'news',
+        'news/tech/ai'   => 'news/tech',
+        'news/sports'    => null,
+    ]);
+    test_equals('category tree depth', array_column($categories, 'depth', 'code'), [
+        'books'          => 0,
+        'books/novel/sf' => 1,
+        'news'           => 0,
+        'news/life'      => 1,
+        'news/tech'      => 1,
+        'news/tech/ai'   => 2,
+        'news/sports'    => 0,
+    ]);
+    test_equals('category tree (empty)', service_category_tree([]), []);
+
+    // 結果（親のコード。同じ型の、存在する最も近い祖先）
+    test_equals('category parent', service_category_parent('news/tech/ai', 1), 'news/tech');
+    test_equals('category parent (nearest)', service_category_parent('books/novel/sf', 1), 'books');
+    test_equals('category parent (other type)', service_category_parent('news/sports', 2), null);
+    test_equals('category parent (root)', service_category_parent('news', 1), null);
+    test_equals('category parent (new code)', service_category_parent('news/tech/web', 1), 'news/tech');
+    test_equals('category parent (empty)', service_category_parent('', 1), null);
+
+    // 結果（パンくずの親カテゴリーは、トップに近い順）
+    test_equals('category parents', array_column(service_category_parents('news/tech/ai'), 'code'), ['news', 'news/tech', 'news/tech/ai']);
+    test_equals('category parents (null)', service_category_parents(null), []);
+    test_equals('category parents (unknown)', service_category_parents('unknown'), []);
+
+    // 結果（一覧のURL）
+    test_equals('category list url', service_category_list('ok=post', null), '/admin/category?ok=post');
+    test_equals('category list url (parent)', service_category_list('ok=post', 'news/tech'), '/admin/category?ok=post&parent=news%2Ftech');
+}
+
+// トランザクションを終了
+db_rollback();
+
+// 既存データ削除
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'categories;');
+db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'logs;');
+
 // コードカバレッジの記録を終了
 if (!isset($_GET['_test'])) {
     $coverages = service_coverage_end();

@@ -251,8 +251,14 @@ function validate_categories($queries, $options = [])
     if (isset($queries['code'])) {
         if (!validator_required($queries['code'])) {
             $messages['code'] = 'コードが入力されていません。';
-        } elseif (!validator_alpha_dash($queries['code'])) {
+        } elseif (!validator_regexp($queries['code'], '^[\w\-\/]+$')) {
             $messages['code'] = 'コードは半角英数字で入力してください。';
+        } elseif (!validator_regexp($queries['code'], '^[\w\-]+(\/[\w\-]+)*$')) {
+            // スラッシュはカテゴリーの階層に使うため、先頭・末尾と連続を許可しない
+            $messages['code'] = 'コードの先頭と末尾に「/」は使えません。また、「/」を続けて使うことはできません。';
+        } elseif (in_array('page', explode('/', $queries['code']), true)) {
+            // 一覧のページ送り（/entry/category/<コード>/page/<ページ>/）と区別できなくなるため
+            $messages['code'] = 'コードの「/」で区切った部分に「page」は使えません。';
         } elseif (!validator_between($queries['code'], 2, 80)) {
             $messages['code'] = 'コードは2文字以上80文字以内で入力してください。';
         } elseif ($options['duplicate'] === true) {
@@ -315,6 +321,47 @@ function validate_categories($queries, $options = [])
     }
 
     return $messages;
+}
+
+/**
+ * カテゴリーのIDに、子孫のカテゴリーのIDを足す
+ *
+ * コードが「<親のコード>/」で始まる、同じ型のカテゴリーを子孫とする（親で絞り込んだときに、子のカテゴリーの記事も当てるため）
+ *
+ * @param array $ids
+ *
+ * @return array
+ */
+function descendant_categories($ids)
+{
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    if (empty($ids)) {
+        return $ids;
+    }
+
+    $categories = db_select([
+        'select' => 'id, type_id, code',
+        'from'   => DATABASE_PREFIX . 'categories',
+        'where'  => 'deleted IS NULL',
+    ]);
+
+    $parents = [];
+    foreach ($categories as $category) {
+        if (in_array(intval($category['id']), $ids, true)) {
+            $parents[] = $category;
+        }
+    }
+
+    foreach ($categories as $category) {
+        foreach ($parents as $parent) {
+            if ($category['type_id'] === $parent['type_id'] && strpos($category['code'], $parent['code'] . '/') === 0) {
+                $ids[] = intval($category['id']);
+                break;
+            }
+        }
+    }
+
+    return array_values(array_unique($ids));
 }
 
 /**

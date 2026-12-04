@@ -27,5 +27,5 @@ if (isset($_POST['_type']) && $_POST['_type'] == 'json') {
     exit;
 } else {
     // リダイレクト
-    redirect('/admin/category?ok=sort');
+    redirect(service_category_list('ok=sort', (isset($_GET['parent']) && is_string($_GET['parent']) && $_GET['parent'] !== '') ? $_GET['parent'] : null));
 }

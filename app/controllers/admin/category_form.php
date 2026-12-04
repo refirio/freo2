@@ -1,5 +1,7 @@
 <?php
 
+import('app/services/category.php');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ワンタイムトークン
     if (!token('check')) {
@@ -46,6 +48,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 初期データを取得
     if (empty($_GET['id'])) {
         $_view['category'] = model('default_categories');
+
+        // 子カテゴリーの一覧から登録する場合、コードの先頭に親カテゴリーのコードを入れる（対象も親カテゴリーに合わせる）
+        if (isset($_GET['parent']) && $_GET['parent'] !== '') {
+            $categories = model('select_categories', [
+                'select' => 'code, type_id',
+            ]);
+            if (!in_array($_GET['parent'], array_column($categories, 'code'), true)) {
+                error('親カテゴリーが見つかりません。');
+            }
+
+            $_view['category']['code']    = $_GET['parent'] . '/';
+            $_view['category']['type_id'] = array_column($categories, 'type_id', 'code')[$_GET['parent']];
+        }
     } else {
         $categories = model('select_categories', [
             'where' => [
@@ -72,6 +87,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['update']['category'] = localdate('Y-m-d H:i:s');
     }
 }
+
+// パンくずに表示する親カテゴリーを取得（入力中のコードから判定する）
+$_view['parents'] = service_category_parents(service_category_parent($_view['category']['code'], $_view['category']['type_id']));
 
 // 型を取得
 $_view['types'] = model('select_types', [

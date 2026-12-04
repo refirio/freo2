@@ -1,6 +1,7 @@
 <?php
 
 import('app/services/entry.php');
+import('app/services/category.php');
 import('libs/modules/file.php');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -150,10 +151,10 @@ $types = model('select_types', [
 $_view['type'] = $types[0];
 
 // カテゴリーを取得
-$_view['categories'] = model('select_categories', [
+$_view['categories'] = service_category_tree(model('select_categories', [
     'where'    => 'type_id = ' . intval($_view['type']['id']),
     'order_by' => 'sort, id',
-]);
+]));
 
 // フィールドを取得
 $_view['fields'] = model('select_fields', [

@@ -55,7 +55,7 @@
                                 <div id="validate_category_sets">
                                     <label><input type="radio" name="category_sets[]" value="" class="form-check-input"<?php empty($_view['entry']['category_sets']) ? e(' checked="checked"') : '' ?>> なし</label><br>
                                     <?php foreach ($_view['categories'] as $category) : ?>
-                                    <label><input type="radio" name="category_sets[]" value="<?php t($category['id']) ?>" class="form-check-input"<?php in_array($category['id'], array_column($_view['entry']['category_sets'], 'category_id')) ? e(' checked="checked"') : '' ?>> <?php t($category['name']) ?></label><br>
+                                    <label<?php if ($category['depth'] > 0) : ?> style="margin-left: <?php t($category['depth'] * 1.5) ?>rem;"<?php endif ?>><input type="radio" name="category_sets[]" value="<?php t($category['id']) ?>" class="form-check-input"<?php in_array($category['id'], array_column($_view['entry']['category_sets'], 'category_id')) ? e(' checked="checked"') : '' ?>> <?php t($category['name']) ?></label><br>
                                     <?php endforeach ?>
                                 </div>
                             </div>

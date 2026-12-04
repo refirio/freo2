@@ -13,6 +13,17 @@ if (empty($_SERVER['HTTP_REFERER']) || !preg_match('/^' . preg_quote($GLOBALS['c
 }
 
 if (!empty($_POST['id'])) {
+    // 削除するカテゴリーのコードと型を取得
+    $categories = model('select_categories', [
+        'select' => 'code, type_id',
+        'where'  => [
+            'id = :id',
+            [
+                'id' => $_POST['id'],
+            ],
+        ],
+    ]);
+
     // トランザクションを開始
     db_transaction();
 
@@ -34,8 +45,11 @@ if (!empty($_POST['id'])) {
     // トランザクションを終了
     db_commit();
 
+    // 親カテゴリーを取得
+    $parent = empty($categories) ? null : service_category_parent($categories[0]['code'], $categories[0]['type_id']);
+
     // リダイレクト
-    redirect('/admin/category?ok=delete');
+    redirect(service_category_list('ok=delete', $parent));
 } else {
     // リダイレクト
     redirect('/admin/category?warning=delete');

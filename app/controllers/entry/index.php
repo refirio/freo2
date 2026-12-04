@@ -1,6 +1,7 @@
 <?php
 
 import('app/services/entry.php');
+import('app/services/category.php');
 
 if ($_REQUEST['_work'] !== 'feed') {
     // パスから絞り込み条件を取得（/entry/category/<コード>/、/entry/archive/<年月>/、/entry/tag/<コード>/、/entry/page/<ページ>/）
@@ -118,13 +119,13 @@ for ($i = 1; $i <= $_view['entry_page']; $i++) {
     }
 }
 
-// カテゴリーを取得
-$_view['categories'] = model('select_categories', [
+// カテゴリーを取得（親の直後に子を並べ、depth に階層の深さを入れる）
+$_view['categories'] = service_category_tree(model('select_categories', [
     'where'    => 'types.code = ' .  db_escape('entry'),
     'order_by' => 'categories.sort, categories.id',
 ], [
     'associate' => true,
-]);
+]));
 foreach ($_view['categories'] as $index => $category) {
     $_view['categories'][$index]['url'] = service_entry_list_url($category['code']);
 }

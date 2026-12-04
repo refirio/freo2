@@ -2133,6 +2133,17 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     };
     test_equals('filter entries category_sets (and)', $sets_ids([], $exists(9002) . ' AND ' . $exists(9004)), [$sets_entry_id]);
     test_equals('filter entries category_sets (and no match)', $sets_ids([], $exists(9002) . ' AND ' . $exists(9999)), []);
+
+    // データ（階層のカテゴリー。子だけをエントリーに付ける）
+    foreach ([9101 => 'tree_parent', 9102 => 'tree_parent/child', 9103 => 'tree_parent/other'] as $category_id => $category_code) {
+        db_insert(['insert_into' => DATABASE_PREFIX . 'categories', 'values' => ['id' => $category_id, 'created' => localdate('Y-m-d H:i:s'), 'modified' => localdate('Y-m-d H:i:s'), 'type_id' => 1, 'code' => $category_code, 'name' => $category_code, 'sort' => 1]]);
+    }
+    db_insert(['insert_into' => DATABASE_PREFIX . 'category_sets', 'values' => ['category_id' => 9102, 'entry_id' => $sets_entry_id]]);
+
+    // 結果（親で絞り込むと、子のカテゴリーのエントリーも当たる。兄弟や子で絞り込んだときは今までどおり）
+    test_equals('filter entries category_sets (parent)', $sets_ids(['category_sets' => ['9101']]), [$sets_entry_id]);
+    test_equals('filter entries category_sets (child)', $sets_ids(['category_sets' => ['9102']]), [$sets_entry_id]);
+    test_equals('filter entries category_sets (sibling)', $sets_ids(['category_sets' => ['9103']]), []);
 }
 
 // トランザクションを終了

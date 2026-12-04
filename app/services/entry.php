@@ -149,7 +149,8 @@ function service_entry_list_url($category = null, $archive = null, $page = 1, $t
 {
     $url = '/entry/';
     if ($category !== null) {
-        $url .= 'category/' . rawurlencode($category) . '/';
+        // 階層の / はエンコードしない（%2F は Apache の既定で404になるため）
+        $url .= 'category/' . implode('/', array_map('rawurlencode', explode('/', $category))) . '/';
     } elseif ($archive !== null) {
         $url .= 'archive/' . rawurlencode($archive) . '/';
     } elseif ($tag !== null) {
@@ -223,9 +224,14 @@ function service_entry_list_parse($params)
         'page'     => 1,
     ];
 
-    if (isset($params[0], $params[1]) && $params[0] === 'category') {
-        $results['category'] = $params[1];
-        $params = array_slice($params, 2);
+    if (isset($params[0], $params[1]) && $params[0] === 'category' && $params[1] !== 'page') {
+        // カテゴリーのコードは / で階層にできるので、page の手前までをコードとする（コードの区切りに page は使えない）
+        $codes = [];
+        for ($i = 1; isset($params[$i]) && $params[$i] !== 'page'; $i++) {
+            $codes[] = $params[$i];
+        }
+        $results['category'] = implode('/', $codes);
+        $params = array_slice($params, $i);
     } elseif (isset($params[0], $params[1]) && $params[0] === 'archive' && preg_match('/^\d{4}-\d{2}$/', $params[1])) {
         $results['archive'] = $params[1];
         $params = array_slice($params, 2);

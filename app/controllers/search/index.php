@@ -1,6 +1,7 @@
 <?php
 
 import('app/services/entry.php');
+import('app/services/category.php');
 
 // 検索結果のページは、検索エンジンに登録させない
 header('X-Robots-Tag: noindex');
@@ -26,11 +27,11 @@ $targets = empty($types) ? array_keys($_view['search_types']) : $types;
 
 // カテゴリー（検索できる型のもの。コードで指定する。どれかのカテゴリーが付いたもの）
 $_view['categories'] = [];
-$categories = model('select_categories', [
+$categories = service_category_tree(model('select_categories', [
     'order_by' => 'categories.sort, categories.id',
 ], [
     'associate' => true,
-]);
+]));
 foreach ($categories as $category) {
     if (isset($_view['search_types'][$category['type_code']])) {
         $_view['categories'][$category['type_code']][] = $category;

@@ -57,9 +57,12 @@ if (empty($_SESSION['post']['category']['id'])) {
 // トランザクションを終了
 db_commit();
 
+// 戻り先の親カテゴリーを取得
+$parent = service_category_parent($_SESSION['post']['category']['code'], $_SESSION['post']['category']['type_id']);
+
 // 投稿セッションを初期化
 unset($_SESSION['post']);
 unset($_SESSION['update']);
 
 // リダイレクト
-redirect('/admin/category?ok=post');
+redirect(service_category_list('ok=post', $parent));

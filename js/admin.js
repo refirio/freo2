@@ -803,6 +803,34 @@ $(document).ready(function() {
     }
 
     /*
+     * カテゴリーの子を選択したら、親（祖先すべて）も選択させる
+     */
+    var categoryParents = function(tree) {
+        tree.find('input[type=checkbox][data-category-parent]:checked').each(function() {
+            var parent = $(this).attr('data-category-parent');
+
+            while (parent) {
+                var input = tree.find('input[type=checkbox][data-category-code="' + parent + '"]');
+
+                input.prop('checked', true);
+                parent = input.attr('data-category-parent');
+            }
+        });
+    };
+    $(document).on('change', '.category-tree input[type=checkbox]', function() {
+        if ($(this).prop('checked')) {
+            categoryParents($(this).closest('.category-tree'));
+        }
+    });
+
+    // 親の選択だけを外して子が残っているときは、送信する前に親を付け直す（送信前の入力内容検証より先に動かすため、キャプチャで受ける）
+    document.addEventListener('submit', function(event) {
+        $(event.target).find('.category-tree').each(function() {
+            categoryParents($(this));
+        });
+    }, true);
+
+    /*
      * 並び替え
      */
     $('#sortable table tbody').sortable({

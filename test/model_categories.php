@@ -231,6 +231,32 @@ $inserted_id = $categories[0]['id'];
     test_equals('validate max_length category code', count($warnings), 1);
 }
 
+// コードのスラッシュ（階層）テスト
+{
+    foreach ([
+        'news/tech'    => 0,
+        'news/tech/ai' => 0,
+        'news/pages'   => 0, // page を含むだけなら使える
+        '/news'        => 1,
+        'news/'        => 1,
+        'news//tech'   => 1,
+        'news/page'    => 1, // 区切った部分が page だと、一覧のページ送りと区別できない
+        'page/news'    => 1,
+        'news.tech'    => 1,
+    ] as $code => $count) {
+        // データ
+        $test_category = $data_category;
+        $test_category['code'] = $code;
+
+        // 確認
+        $test_category = model('normalize_categories', $test_category);
+        $warnings      = model('validate_categories', $test_category);
+
+        // 結果
+        test_equals('validate category code (' . $code . ')', count($warnings), $count);
+    }
+}
+
 // コードの重複テスト
 {
     // データ（登録済みのコードと同じコードで新規登録）
@@ -619,6 +645,40 @@ $inserted_id = $categories[0]['id'];
 
     // 結果（エラーにならないこと）
     test_equals('delete categories (no target)', (bool)$resource, true);
+}
+
+// 子孫のカテゴリーのテスト
+{
+    // データ（news_x は news で始まるが子ではない。page の型（2）の news/sports は、エントリーの型の news の子ではない）
+    $descendant_ids = [];
+    foreach ([
+        [1, 'tree_news'],
+        [1, 'tree_news/tech'],
+        [1, 'tree_news/tech/ai'],
+        [1, 'tree_news_x'],
+        [1, 'tree_other/x'],
+        [2, 'tree_news/sports'],
+    ] as list($type_id, $code)) {
+        model('insert_categories', [
+            'values' => [
+                'type_id' => $type_id,
+                'code'    => $code,
+                'name'    => $code,
+                'sort'    => 1,
+            ],
+        ]);
+        $descendant_ids[$code] = intval(db_last_insert_id());
+    }
+
+    // 確認
+    $ids = model('descendant_categories', [$descendant_ids['tree_news']]);
+    sort($ids);
+
+    // 結果
+    test_equals('descendant categories', $ids, [$descendant_ids['tree_news'], $descendant_ids['tree_news/tech'], $descendant_ids['tree_news/tech/ai']]);
+    test_equals('descendant categories (leaf)', model('descendant_categories', [$descendant_ids['tree_news/tech/ai']]), [$descendant_ids['tree_news/tech/ai']]);
+    test_equals('descendant categories (empty)', model('descendant_categories', []), []);
+    test_equals('descendant categories (unknown)', model('descendant_categories', ['abc']), [0]);
 }
 
 // トランザクションを終了

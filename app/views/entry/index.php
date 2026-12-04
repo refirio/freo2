@@ -50,9 +50,23 @@
         <h3 class="h4 mb-3"><?php h($GLOBALS['string']['heading_category_list']) ?></h3>
         <ul>
             <li><a href="<?php t(MAIN_FILE) ?>/entry/" class="selected"><?php h($GLOBALS['string']['text_category_all']) ?></a></li>
-            <?php foreach ($_view['categories'] as $category) : ?>
-            <li><a href="<?php t(MAIN_FILE . $category['url']) ?>"><?php h($category['name']) ?></a></li>
+            <?php $depth = 0 ?>
+            <?php foreach ($_view['categories'] as $index => $category) : ?>
+            <?php if ($index > 0 && $category['depth'] > $depth) : ?>
+            <ul>
+            <?php elseif ($index > 0) : ?>
+            </li>
+            <?php for ($i = $depth; $i > $category['depth']; $i--) : ?>
+            </ul></li>
+            <?php endfor ?>
+            <?php endif ?>
+            <li><a href="<?php t(MAIN_FILE . $category['url']) ?>"><?php h($category['name']) ?></a>
+            <?php $depth = $category['depth'] ?>
             <?php endforeach ?>
+            </li>
+            <?php for ($i = $depth; $i > 0; $i--) : ?>
+            </ul></li>
+            <?php endfor ?>
         </ul>
     </div>
     <?php endif ?>
