@@ -37,6 +37,7 @@
         <?php endif ?>
     </div>
 
+    <?php if (!empty($_view['categories'])) : ?>
     <div id="category">
         <h3 class="h4 mb-3"><?php h($GLOBALS['string']['heading_category_list']) ?></h3>
         <ul>
@@ -46,6 +47,7 @@
             <?php endforeach ?>
         </ul>
     </div>
+    <?php endif ?>
 
     <div id="archive">
         <h3 class="h4 mb-3"><?php h($GLOBALS['string']['heading_archive_list']) ?></h3>

@@ -132,7 +132,7 @@ $GLOBALS['menu_contents'] = [
                 'link'   => '/admin/category',
                 'active' => '/^category(_|$)/',
                 'icon'   => '#symbol-list-ul',
-                'show'   => true,
+                'show'   => $GLOBALS['setting']['menu_admin_category'],
             ],
             'field' => [
                 'name'   => 'フィールド管理',

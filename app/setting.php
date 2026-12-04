@@ -300,6 +300,12 @@ $GLOBALS['setting_contents'] = [
             'type'        => 'boolean',
             'required'    => false,
         ],
+        'menu_admin_category' => [
+            'name'        => '管理ページのメニューに「カテゴリー」を表示',
+            'explanation' => null,
+            'type'        => 'boolean',
+            'required'    => false,
+        ],
         'menu_admin_field' => [
             'name'        => '管理ページのメニューに「フィールド」を表示',
             'explanation' => null,
