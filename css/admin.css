@@ -10,13 +10,6 @@ header h1 a {
     color: #222222;
 }
 
-/********* ダッシュボード *****************************************************/
-
-div.dashboard a {
-    text-decoration: none;
-    color: #222222;
-}
-
 /********* ナビゲーションバー *************************************************/
 
 .navbar {
@@ -105,6 +98,17 @@ main nav a {
 main .heading {
     background-color: #555555;
     color: #FFFFFF;
+}
+
+/* パンくず */
+.breadcrumb {
+    --bs-breadcrumb-divider: '>';
+}
+
+/* ダッシュボード */
+div.dashboard a {
+    text-decoration: none;
+    color: #222222;
 }
 
 /* 必須 */

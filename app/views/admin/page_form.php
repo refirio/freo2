@@ -6,7 +6,7 @@
                 <svg class="bi flex-shrink-0 me-1 mb-1" width="24" height="24"><use xlink:href="#symbol-pencil-square"/></svg>
                 コンテンツ
             </h2>
-            <nav style="--bs-breadcrumb-divider: '>';">
+            <nav>
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/">ホーム</a></li>
                     <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/page">ページ管理</a></li>
@@ -63,7 +63,7 @@
                             <?php if (!empty($_view['tags'])) : ?>
                             <div class="form-group mb-2">
                                 <label class="fw-bold">タグ</label>
-                                <div id="validate_tag_sets" class="overflow-y-auto border rounded px-2 py-1" style="max-height: 10rem;">
+                                <div id="validate_tag_sets" class="scroll-list">
                                     <?php foreach ($_view['tags'] as $tag) : ?>
                                     <label><input type="checkbox" name="tag_sets[]" value="<?php t($tag['id']) ?>" class="form-check-input"<?php in_array((string)$tag['id'], $_view['tag_ids'], true) ? e(' checked="checked"') : '' ?>> <?php t($tag['name']) ?></label><br>
                                     <?php endforeach ?>

@@ -255,7 +255,7 @@ function validate_categories($queries, $options = [])
             $messages['code'] = 'コードは半角英数字で入力してください。';
         } elseif (!validator_regexp($queries['code'], '^[\w\-]+(\/[\w\-]+)*$')) {
             // スラッシュはカテゴリーの階層に使うため、先頭・末尾と連続を許可しない
-            $messages['code'] = 'コードの先頭と末尾に「/」は使えません。また、「/」を続けて使うことはできません。';
+            $messages['code'] = 'コードの先頭と末尾に「/」は使えません。また、「/」を連続して使うことはできません。';
         } elseif (in_array('page', explode('/', $queries['code']), true)) {
             // 一覧のページ送り（/entry/category/<コード>/page/<ページ>/）と区別できなくなるため
             $messages['code'] = 'コードの「/」で区切った部分に「page」は使えません。';

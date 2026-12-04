@@ -6,14 +6,21 @@ html {
     overflow-y: scroll;
 }
 
-/********* 入力欄 *************************************************************/
-
 /* 枠線の色（Bootstrap 5.3 で薄くなったので、5.0 と同じ色にする） */
 .form-control, .form-select {
     --bs-border-color: #CED4DA;
 }
 .form-check-input {
     --bs-border-color: rgba(0, 0, 0, 0.25);
+}
+
+/* スクロールする選択欄（タグ・カテゴリーなどのチェックボックスの一覧） */
+.scroll-list {
+    max-height: 10rem;
+    overflow-y: auto;
+    padding: 0.25rem 0.5rem;
+    border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
 }
 
 /********* メッセージ *********************************************************/

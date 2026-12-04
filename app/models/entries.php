@@ -514,7 +514,7 @@ function validate_entries($queries, $options = [])
             $messages['code'] = 'コードは半角英数字で入力してください。';
         } elseif (!validator_regexp($queries['code'], '^[\w\-]+(\/[\w\-]+)*$')) {
             // スラッシュはページの階層に使うため、先頭・末尾と連続を許可しない
-            $messages['code'] = 'コードの先頭と末尾に「/」は使えません。また、「/」を続けて使うことはできません。';
+            $messages['code'] = 'コードの先頭と末尾に「/」は使えません。また、「/」を連続して使うことはできません。';
         } elseif (!validator_between($queries['code'], 1, 80)) {
             $messages['code'] = 'コードは1文字以上80文字以内で入力してください。';
         } elseif ($options['duplicate'] === true) {
@@ -759,10 +759,6 @@ function filter_entries($queries, $options = [])
                     $category_ids[] = intval($category_set);
                     $pagers[]       = 'category_sets[]=' . rawurlencode($category_set);
                 }
-
-                // 子孫のカテゴリーの記事も当てる
-                $category_ids = model('descendant_categories', $category_ids);
-
                 $wheres[] = 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id IN(' . (empty($category_ids) ? 0 : implode(',', array_unique($category_ids))) . '))';
             }
         }

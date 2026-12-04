@@ -23,7 +23,7 @@
             <?php if (!empty($_view['categories'])) : ?>
             <div class="form-group mb-2">
                 <label>カテゴリー</label>
-                <div class="overflow-y-auto border rounded px-2 py-1" style="max-height: 10rem;">
+                <div class="scroll-list">
                     <?php foreach ($_view['search_types'] as $type_code => $search_type) : ?>
                     <?php if (!empty($_view['categories'][$type_code])) : ?>
                     <?php if (count($_view['categories']) > 1) : ?>
@@ -43,7 +43,7 @@
             <?php if (!empty($_view['tags'])) : ?>
             <div class="form-group mb-2">
                 <label>タグ</label>
-                <div class="overflow-y-auto border rounded px-2 py-1" style="max-height: 10rem;">
+                <div class="scroll-list">
                     <?php foreach ($_view['tags'] as $tag) : ?>
                     <label class="me-3"><input type="checkbox" name="tags[]" value="<?php t($tag['code']) ?>" class="form-check-input"<?php in_array($tag['code'], $_GET['tags'], true) ? e(' checked="checked"') : '' ?>> <?php h($tag['name']) ?></label>
                     <?php endforeach ?>

@@ -7,7 +7,7 @@
                 システム
             </h2>
             <div class="btn-toolbar align-middle">
-                <nav style="--bs-breadcrumb-divider: '>';">
+                <nav>
                     <ol class="breadcrumb">
                         <li class="breadcrumb-item"><a href="<?php t(MAIN_FILE) ?>/admin/">ホーム</a></li>
                         <li class="breadcrumb-item active"><?php h($_view['title']) ?></li>
