@@ -759,6 +759,10 @@ function filter_entries($queries, $options = [])
                     $category_ids[] = intval($category_set);
                     $pagers[]       = 'category_sets[]=' . rawurlencode($category_set);
                 }
+
+                // 子孫のカテゴリーの記事も当てる
+                $category_ids = model('descendant_categories', $category_ids);
+
                 $wheres[] = 'EXISTS(SELECT 1 FROM ' . DATABASE_PREFIX . 'category_sets AS category_sets WHERE category_sets.entry_id = entries.id AND category_sets.category_id IN(' . (empty($category_ids) ? 0 : implode(',', array_unique($category_ids))) . '))';
             }
         }
