@@ -17,8 +17,8 @@ model('users.php');
 service('dashboard.php');
 
 // プラグインと設定を退避（テストの中で書き換える）
-$plugin_backup  = isset($GLOBALS['plugin']) ? $GLOBALS['plugin'] : null;
-$setting_backup = isset($GLOBALS['setting']) ? $GLOBALS['setting'] : null;
+$plugin_backup  = $GLOBALS['plugin'] ?? null;
+$setting_backup = $GLOBALS['setting'] ?? null;
 
 // ボックスの整形テスト
 {

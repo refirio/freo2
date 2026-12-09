@@ -116,16 +116,16 @@ function delete_attributes($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'softdelete' => isset($options['softdelete']) ? $options['softdelete'] : true,
-        'attribute'  => isset($options['attribute'])  ? $options['attribute']  : true,
+        'softdelete' => $options['softdelete'] ?? true,
+        'attribute'  => $options['attribute']  ?? true,
     ];
 
     // 削除するデータのIDを取得
     $attributes = db_select([
         'select' => 'id',
         'from'   => DATABASE_PREFIX . 'attributes AS attributes',
-        'where'  => isset($queries['where']) ? $queries['where'] : '',
-        'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+        'where'  => $queries['where'] ?? '',
+        'limit'  => $queries['limit'] ?? '',
     ]);
 
     $ids = [];
@@ -150,8 +150,8 @@ function delete_attributes($queries, $options = [])
             'set'    => [
                 'deleted' => localdate('Y-m-d H:i:s'),
             ],
-            'where'  => isset($queries['where']) ? $queries['where'] : '',
-            'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'  => $queries['where'] ?? '',
+            'limit'  => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -160,8 +160,8 @@ function delete_attributes($queries, $options = [])
         // データを削除
         $resource = db_delete([
             'delete_from' => DATABASE_PREFIX . 'attributes',
-            'where'       => isset($queries['where']) ? $queries['where'] : '',
-            'limit'       => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'       => $queries['where'] ?? '',
+            'limit'       => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -209,7 +209,7 @@ function normalize_attributes($queries, $options = [])
 function validate_attributes($queries, $options = [])
 {
     $options = [
-        'duplicate' => isset($options['duplicate']) ? $options['duplicate'] : true,
+        'duplicate' => $options['duplicate'] ?? true,
     ];
 
     $messages = [];

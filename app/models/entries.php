@@ -15,7 +15,7 @@ function select_entries($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'associate' => isset($options['associate']) ? $options['associate'] : false,
+        'associate' => $options['associate'] ?? false,
     ];
 
     if ($options['associate'] === true) {
@@ -116,12 +116,12 @@ function insert_entries($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : null,
-        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : null,
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
-        'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
-        'files'          => isset($options['files'])          ? $options['files']          : [],
-        'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
+        'field_sets'     => $options['field_sets']     ?? null,
+        'category_sets'  => $options['category_sets']  ?? null,
+        'attribute_sets' => $options['attribute_sets'] ?? null,
+        'tag_sets'       => $options['tag_sets']       ?? null,
+        'files'          => $options['files']          ?? [],
+        'picture_files'  => $options['picture_files']  ?? [],
     ];
 
     // 初期値を取得
@@ -193,13 +193,13 @@ function update_entries($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'id'             => isset($options['id'])             ? $options['id']             : null,
-        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : null,
-        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : null,
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
-        'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
-        'files'          => isset($options['files'])          ? $options['files']          : [],
-        'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
+        'id'             => $options['id']             ?? null,
+        'field_sets'     => $options['field_sets']     ?? null,
+        'category_sets'  => $options['category_sets']  ?? null,
+        'attribute_sets' => $options['attribute_sets'] ?? null,
+        'tag_sets'       => $options['tag_sets']       ?? null,
+        'files'          => $options['files']          ?? [],
+        'picture_files'  => $options['picture_files']  ?? [],
     ];
 
     // 初期値を取得
@@ -264,20 +264,20 @@ function delete_entries($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'softdelete' => isset($options['softdelete']) ? $options['softdelete'] : true,
-        'field'      => isset($options['field'])      ? $options['field']      : true,
-        'category'   => isset($options['category'])   ? $options['category']   : true,
-        'attribute'  => isset($options['attribute'])  ? $options['attribute']  : true,
-        'tag'        => isset($options['tag'])        ? $options['tag']        : true,
-        'file'       => isset($options['file'])       ? $options['file']       : true,
+        'softdelete' => $options['softdelete'] ?? true,
+        'field'      => $options['field']      ?? true,
+        'category'   => $options['category']   ?? true,
+        'attribute'  => $options['attribute']  ?? true,
+        'tag'        => $options['tag']        ?? true,
+        'file'       => $options['file']       ?? true,
     ];
 
     // 削除するデータのIDを取得
     $entries = db_select([
         'select' => 'id',
         'from'   => DATABASE_PREFIX . 'entries AS entries',
-        'where'  => isset($queries['where']) ? $queries['where'] : '',
-        'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+        'where'  => $queries['where'] ?? '',
+        'limit'  => $queries['limit'] ?? '',
     ]);
 
     $ids = [];
@@ -304,8 +304,8 @@ function delete_entries($queries, $options = [])
                 'deleted' => localdate('Y-m-d H:i:s'),
                 'code'    => ['CONCAT(\'DELETED ' . localdate('YmdHis') . ' \', code)'],
             ],
-            'where'  => isset($queries['where']) ? $queries['where'] : '',
-            'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'  => $queries['where'] ?? '',
+            'limit'  => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -314,8 +314,8 @@ function delete_entries($queries, $options = [])
         // データを削除
         $resource = db_delete([
             'delete_from' => DATABASE_PREFIX . 'entries',
-            'where'       => isset($queries['where']) ? $queries['where'] : '',
-            'limit'       => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'       => $queries['where'] ?? '',
+            'limit'       => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -445,7 +445,7 @@ function normalize_entries($queries, $options = [])
 function validate_entries($queries, $options = [])
 {
     $options = [
-        'duplicate' => isset($options['duplicate']) ? $options['duplicate'] : true,
+        'duplicate' => $options['duplicate'] ?? true,
     ];
 
     $messages = [];
@@ -643,8 +643,8 @@ function validate_entries($queries, $options = [])
 function filter_entries($queries, $options = [])
 {
     $options = [
-        'associate' => isset($options['associate']) ? $options['associate'] : false,
-        'published' => isset($options['published']) ? $options['published'] : false,
+        'associate' => $options['associate'] ?? false,
+        'published' => $options['published'] ?? false,
     ];
 
     if ($options['associate'] === true) {
@@ -705,9 +705,9 @@ function filter_entries($queries, $options = [])
             if (isset($queries[$datetime_key]) && is_string($queries[$datetime_key]) && $queries[$datetime_key] !== '') {
                 if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/', $queries[$datetime_key], $matches) && checkdate(intval($matches[2]), intval($matches[3]), intval($matches[1]))) {
                     $end    = $datetime_key === 'datetime_end';
-                    $hour   = isset($matches[4]) ? $matches[4] : ($end ? '23' : '00');
-                    $minute = isset($matches[5]) ? $matches[5] : ($end ? '59' : '00');
-                    $second = isset($matches[6]) ? $matches[6] : ($end ? '59' : '00');
+                    $hour   = $matches[4] ?? ($end ? '23' : '00');
+                    $minute = $matches[5] ?? ($end ? '59' : '00');
+                    $second = $matches[6] ?? ($end ? '59' : '00');
 
                     if ($hour <= 23 && $minute <= 59 && $second <= 59) {
                         $wheres[] = 'entries.datetime ' . $datetime_operator . ' ' . db_escape($matches[1] . '-' . $matches[2] . '-' . $matches[3] . ' ' . $hour . ':' . $minute . ':' . $second);

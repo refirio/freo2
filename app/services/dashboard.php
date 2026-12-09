@@ -84,12 +84,12 @@ function service_dashboard_normalize($box)
     }
 
     return [
-        'group' => isset($box['group']) ? $box['group'] : 'content',
+        'group' => $box['group'] ?? 'content',
         'name'  => $box['name'],
-        'count' => isset($box['count']) ? $box['count'] : 0,
-        'list'  => isset($box['list']) ? $box['list'] : null,
-        'label' => isset($box['label']) ? $box['label'] : null,
-        'other' => isset($box['other']) ? $box['other'] : null,
+        'count' => $box['count'] ?? 0,
+        'list'  => $box['list'] ?? null,
+        'label' => $box['label'] ?? null,
+        'other' => $box['other'] ?? null,
     ];
 }
 
@@ -137,7 +137,7 @@ function service_dashboard_content()
             'group' => 'content',
             'name'  => $data['name'],
             'count' => $count[0]['count'],
-            'list'  => isset($data['list']) ? $data['list'] : null,
+            'list'  => $data['list'] ?? null,
             'label' => $approve ? '未承認' : '非公開',
             'other' => $other[0]['count'],
         ];

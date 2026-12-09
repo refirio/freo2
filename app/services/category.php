@@ -178,8 +178,8 @@ function service_category_insert($queries, $options = [])
 function service_category_update($queries, $options = [])
 {
     $options = [
-        'id'     => isset($options['id'])     ? $options['id']     : null,
-        'update' => isset($options['update']) ? $options['update'] : null,
+        'id'     => $options['id']     ?? null,
+        'update' => $options['update'] ?? null,
     ];
 
     // 最終編集日時を確認

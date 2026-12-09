@@ -44,11 +44,7 @@ if (isset($GLOBALS['theme'][$_GET['code']]['setting_default'])) {
 }
 
 // 設定項目
-if (isset($GLOBALS['theme'][$_GET['code']]['setting_define'])) {
-    $_view['contents'] = $GLOBALS['theme'][$_GET['code']]['setting_define'];
-} else {
-    $_view['contents'] = [];
-}
+$_view['contents'] = $GLOBALS['theme'][$_GET['code']]['setting_define'] ?? [];
 
 // タイトル
 $_view['title'] = 'テーマ詳細';

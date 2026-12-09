@@ -14,11 +14,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'menu' => model('normalize_menus', [
-            'id'      => isset($_POST['id'])      ? $_POST['id']      : '',
-            'enabled' => isset($_POST['enabled']) ? $_POST['enabled'] : '',
-            'title'   => isset($_POST['title'])   ? $_POST['title']   : '',
-            'url'     => isset($_POST['url'])     ? $_POST['url']     : '',
-            'memo'    => isset($_POST['memo'])    ? $_POST['memo']    : '',
+            'id'      => $_POST['id']      ?? '',
+            'enabled' => $_POST['enabled'] ?? '',
+            'title'   => $_POST['title']   ?? '',
+            'url'     => $_POST['url']     ?? '',
+            'memo'    => $_POST['memo']    ?? '',
         ]),
     ];
 

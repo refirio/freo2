@@ -39,9 +39,9 @@ function service_user_insert($queries, $options = [])
 function service_user_update($queries, $options = [])
 {
     $options = [
-        'id'             => isset($options['id'])             ? $options['id']             : null,
-        'update'         => isset($options['update'])         ? $options['update']         : null,
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
+        'id'             => $options['id']             ?? null,
+        'update'         => $options['update']         ?? null,
+        'attribute_sets' => $options['attribute_sets'] ?? null,
     ];
 
     // 最終編集日時を確認
@@ -683,7 +683,7 @@ function service_user_login_complete($user_id, $keep, $twostep)
     }
 
     // ログイン状態を保持
-    $old_session = isset($_COOKIE['auth']['session']) ? $_COOKIE['auth']['session'] : null;
+    $old_session = $_COOKIE['auth']['session'] ?? null;
 
     service_user_duration($old_session, service_user_token(), $user_id, $keep, $twostep);
 

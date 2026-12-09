@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $settings = [];
     $warnings = [];
     foreach ($setting_contents as $key => $data) {
-        $settings[$key] = isset($_POST[$key]) ? $_POST[$key] : '';
+        $settings[$key] = $_POST[$key] ?? '';
         if ($data['required'] && $settings[$key] === '') {
             $warnings[$key] = $data['name'] . 'が入力されていません。';
         } elseif ($data['type'] == 'number' && !is_numeric($settings[$key])) {

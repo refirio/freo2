@@ -46,7 +46,7 @@ function recaptcha_input()
  */
 function recaptcha_verify($secret_key, $score = 0.5)
 {
-    $recaptcha = isset($_POST['g-recaptcha-response']) ? $_POST['g-recaptcha-response'] : null;
+    $recaptcha = $_POST['g-recaptcha-response'] ?? null;
     if (!$recaptcha){
         return false;
     }

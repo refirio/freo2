@@ -14,13 +14,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'contact' => model('normalize_contacts', [
-            'id'      => isset($_POST['id'])      ? $_POST['id']      : '',
-            'name'    => isset($_POST['name'])    ? $_POST['name']    : '',
-            'email'   => isset($_POST['email'])   ? $_POST['email']   : '',
-            'subject' => isset($_POST['subject']) ? $_POST['subject'] : '',
-            'message' => isset($_POST['message']) ? $_POST['message'] : '',
-            'status'  => isset($_POST['status'])  ? $_POST['status']  : '',
-            'memo'    => isset($_POST['memo'])    ? $_POST['memo']    : '',
+            'id'      => $_POST['id']      ?? '',
+            'name'    => $_POST['name']    ?? '',
+            'email'   => $_POST['email']   ?? '',
+            'subject' => $_POST['subject'] ?? '',
+            'message' => $_POST['message'] ?? '',
+            'status'  => $_POST['status']  ?? '',
+            'memo'    => $_POST['memo']    ?? '',
         ]),
     ];
 

@@ -14,7 +14,7 @@ function select_tag_sets($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'associate' => isset($options['associate']) ? $options['associate'] : false,
+        'associate' => $options['associate'] ?? false,
     ];
 
     if ($options['associate'] === true) {

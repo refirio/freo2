@@ -14,7 +14,7 @@ function select_users($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'associate' => isset($options['associate']) ? $options['associate'] : false,
+        'associate' => $options['associate'] ?? false,
     ];
 
     if ($options['associate'] === true) {
@@ -81,7 +81,7 @@ function insert_users($queries, $options = [])
     $queries = db_placeholder($queries);
 
     $options = [
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
+        'attribute_sets' => $options['attribute_sets'] ?? null,
     ];
 
     // 初期値を取得
@@ -134,8 +134,8 @@ function update_users($queries, $options = [])
     $queries = db_placeholder($queries);
 
     $options = [
-        'id'             => isset($options['id'])             ? $options['id']             : null,
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
+        'id'             => $options['id']             ?? null,
+        'attribute_sets' => $options['attribute_sets'] ?? null,
     ];
 
     // 初期値を取得
@@ -180,16 +180,16 @@ function delete_users($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'softdelete' => isset($options['softdelete']) ? $options['softdelete'] : true,
-        'attribute'  => isset($options['attribute'])  ? $options['attribute']  : true,
+        'softdelete' => $options['softdelete'] ?? true,
+        'attribute'  => $options['attribute']  ?? true,
     ];
 
     // 削除するデータのIDを取得
     $users = db_select([
         'select' => 'id',
         'from'   => DATABASE_PREFIX . 'users AS users',
-        'where'  => isset($queries['where']) ? $queries['where'] : '',
-        'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+        'where'  => $queries['where'] ?? '',
+        'limit'  => $queries['limit'] ?? '',
     ]);
 
     $ids = [];
@@ -206,8 +206,8 @@ function delete_users($queries, $options = [])
                 'username' => ['CONCAT(' . db_escape('DELETED ' . localdate('YmdHis') . ' ') . ', username)'],
                 'email'    => ['CONCAT(' . db_escape('DELETED ' . localdate('YmdHis') . ' ') . ', email)'],
             ],
-            'where'  => isset($queries['where']) ? $queries['where'] : '',
-            'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'  => $queries['where'] ?? '',
+            'limit'  => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -216,8 +216,8 @@ function delete_users($queries, $options = [])
         // データを削除
         $resource = db_delete([
             'delete_from' => DATABASE_PREFIX . 'users',
-            'where'       => isset($queries['where']) ? $queries['where'] : '',
-            'limit'       => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'       => $queries['where'] ?? '',
+            'limit'       => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -277,7 +277,7 @@ function normalize_users($queries, $options = [])
 function validate_users($queries, $options = [])
 {
     $options = [
-        'duplicate' => isset($options['duplicate']) ? $options['duplicate'] : true,
+        'duplicate' => $options['duplicate'] ?? true,
     ];
 
     $messages = [];

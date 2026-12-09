@@ -23,10 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $post = [
         'user' => model('normalize_users', [
             'id'               => null,
-            'key'              => isset($_POST['key'])              ? $_POST['key']              : '',
-            'token_code'       => isset($_POST['token_code'])       ? $_POST['token_code']       : '',
-            'password'         => isset($_POST['password'])         ? $_POST['password']         : '',
-            'password_confirm' => isset($_POST['password_confirm']) ? $_POST['password_confirm'] : '',
+            'key'              => $_POST['key']              ?? '',
+            'token_code'       => $_POST['token_code']       ?? '',
+            'password'         => $_POST['password']         ?? '',
+            'password_confirm' => $_POST['password_confirm'] ?? '',
         ]),
     ];
 

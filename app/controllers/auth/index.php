@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !token('check')) {
             // 2段階認証用コードを確認（間違えた回数の記録は、エラーを表示する場合も残す）
             db_transaction();
 
-            $message = service_user_twostep_verify($id, isset($_POST['twostep_code']) ? $_POST['twostep_code'] : '');
+            $message = service_user_twostep_verify($id, $_POST['twostep_code'] ?? '');
 
             db_commit();
 
@@ -105,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !token('check')) {
 
         // コードの入力を省略するブラウザか
         if ($user['twostep'] == 1) {
-            $trusted = service_user_twostep_trusted($id, isset($_COOKIE['auth']['session']) ? $_COOKIE['auth']['session'] : null);
+            $trusted = service_user_twostep_trusted($id, $_COOKIE['auth']['session'] ?? null);
         }
 
         if (!$user['enabled']) {

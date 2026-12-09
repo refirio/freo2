@@ -1756,7 +1756,7 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     test_not_contains('filter entries admin', $filter['where'], 'entries.public');
 
     // 確認（公開側。認証済みの記事なし）
-    $entry_passwords = isset($_SESSION['entry_passwords']) ? $_SESSION['entry_passwords'] : null;
+    $entry_passwords = $_SESSION['entry_passwords'] ?? null;
     unset($_SESSION['entry_passwords']);
 
     $filter = model('filter_entries', [
@@ -2262,7 +2262,7 @@ function test_entry_insert($entry, $options = [])
     $resource = model('insert_entries', [
         'values' => [
             'type_id'      => $entry['type_id'],
-            'approved'     => isset($entry['approved']) ? $entry['approved'] : 1,
+            'approved'     => $entry['approved'] ?? 1,
             'public'       => $entry['public'],
             'public_begin' => $entry['public_begin'],
             'public_end'   => $entry['public_end'],
@@ -2273,7 +2273,7 @@ function test_entry_insert($entry, $options = [])
             'text'         => $entry['text'],
             'text_type'    => $entry['text_type'],
             'comment'      => $entry['comment'],
-            'sort'         => isset($entry['sort']) ? $entry['sort'] : null,
+            'sort'         => $entry['sort'] ?? null,
         ],
     ], $options);
     if (!$resource) {

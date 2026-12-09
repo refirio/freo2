@@ -70,11 +70,11 @@ function smtp_transfer($config, $from, $to, $data)
         return false;
     }
 
-    $host       = isset($config['host']) ? $config['host'] : '';
+    $host       = $config['host'] ?? '';
     $port       = isset($config['port']) ? intval($config['port']) : 25;
-    $encryption = isset($config['encryption']) ? $config['encryption'] : 'none';
-    $username   = isset($config['username']) ? $config['username'] : '';
-    $password   = isset($config['password']) ? $config['password'] : '';
+    $encryption = $config['encryption'] ?? 'none';
+    $username   = $config['username'] ?? '';
+    $password   = $config['password'] ?? '';
     $timeout    = isset($config['timeout']) ? intval($config['timeout']) : 10;
 
     // 接続（ssl は接続時から暗号化する）

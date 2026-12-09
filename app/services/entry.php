@@ -17,8 +17,8 @@ import('app/services/image.php');
  */
 function service_entry_select_published($type, $queries, $options = [])
 {
-    $authority_power = isset($GLOBALS['authority']['power']) ? $GLOBALS['authority']['power'] : null;
-    $attributes      = isset($GLOBALS['attributes'])         ? $GLOBALS['attributes']         : null;
+    $authority_power = $GLOBALS['authority']['power'] ?? null;
+    $attributes      = $GLOBALS['attributes']         ?? null;
 
     // エントリーの絞り込み
     if (empty($queries['where'])) {
@@ -128,7 +128,7 @@ function service_entry_search_types()
             continue;
         }
 
-        $types[isset($definition['type']) ? $definition['type'] : $code] = $definition;
+        $types[$definition['type'] ?? $code] = $definition;
     }
 
     return $types;
@@ -533,14 +533,14 @@ function service_entry_inserted_id($type_id, $code)
 function service_entry_update($queries, $options = [])
 {
     $options = [
-        'id'             => isset($options['id'])             ? $options['id']             : null,
-        'field_sets'     => isset($options['field_sets'])     ? $options['field_sets']     : null,
-        'category_sets'  => isset($options['category_sets'])  ? $options['category_sets']  : null,
-        'attribute_sets' => isset($options['attribute_sets']) ? $options['attribute_sets'] : null,
-        'tag_sets'       => isset($options['tag_sets'])       ? $options['tag_sets']       : null,
-        'files'          => isset($options['files'])          ? $options['files']          : [],
-        'picture_files'  => isset($options['picture_files'])  ? $options['picture_files']  : [],
-        'update'         => isset($options['update'])         ? $options['update']         : null,
+        'id'             => $options['id']             ?? null,
+        'field_sets'     => $options['field_sets']     ?? null,
+        'category_sets'  => $options['category_sets']  ?? null,
+        'attribute_sets' => $options['attribute_sets'] ?? null,
+        'tag_sets'       => $options['tag_sets']       ?? null,
+        'files'          => $options['files']          ?? [],
+        'picture_files'  => $options['picture_files']  ?? [],
+        'update'         => $options['update']         ?? null,
     ];
 
     // 最終編集日時を確認
@@ -632,7 +632,7 @@ function service_entry_bulk_select($type, $post)
     if (empty($post['id'])) {
         $list = (isset($post['list']) && is_array($post['list'])) ? $post['list'] : [];
     } else {
-        $list = [$post['id'] => isset($post['checked']) ? $post['checked'] : '0'];
+        $list = [$post['id'] => $post['checked'] ?? '0'];
     }
 
     foreach ($list as $id => $checked) {
@@ -946,7 +946,7 @@ function service_entry_file_data($file)
         return service_storage_exist($file['temp']) ? service_storage_get($file['temp']) : null;
     }
 
-    return isset($file['data']) ? $file['data'] : null;
+    return $file['data'] ?? null;
 }
 
 /**
@@ -1034,7 +1034,7 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes,
             $preview['attributes'][] = $attribute['name'];
         }
     }
-    $tag_ids = service_entry_set_ids(isset($entry['tag_sets']) ? $entry['tag_sets'] : [], 'tag_id');
+    $tag_ids = service_entry_set_ids($entry['tag_sets'] ?? [], 'tag_id');
     foreach ($tags as $tag) {
         if (in_array((string)$tag['id'], $tag_ids, true)) {
             $preview['tags'][] = $tag['name'];
@@ -1079,7 +1079,7 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes,
     $id  = empty($entry['id']) ? '' : '&id=' . intval($entry['id']);
 
     // 画像（入力画面で並べた順。同じ名前をアップロードし直したときは、後のものを使う）
-    $uploads = isset($_SESSION['file']['entry']['pictures']) ? $_SESSION['file']['entry']['pictures'] : [];
+    $uploads = $_SESSION['file']['entry']['pictures'] ?? [];
     foreach ($entry['picture_files'] as $name) {
         $index = null;
         foreach ($uploads as $key => $upload) {
@@ -1095,7 +1095,7 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes,
     }
 
     // サムネイル
-    $upload = isset($_SESSION['file']['entry']['thumbnail']) ? $_SESSION['file']['entry']['thumbnail'] : [];
+    $upload = $_SESSION['file']['entry']['thumbnail'] ?? [];
     if (!empty($upload['delete'])) {
     } elseif (!empty($upload['name'])) {
         $preview['thumbnail'] = $url . '&target=entry&key=thumbnail&format=image';
@@ -1110,7 +1110,7 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes,
         }
 
         $key    = 'field_' . $entry['id'] . '_' . $field['id'];
-        $upload = isset($_SESSION['file']['field'][$key]) ? $_SESSION['file']['field'][$key] : [];
+        $upload = $_SESSION['file']['field'][$key] ?? [];
         if (!empty($upload['delete'])) {
             continue;
         } elseif (!empty($upload['name'])) {

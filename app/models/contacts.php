@@ -14,7 +14,7 @@ function select_contacts($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'associate' => isset($options['associate']) ? $options['associate'] : false,
+        'associate' => $options['associate'] ?? false,
     ];
 
     if ($options['associate'] === true) {
@@ -136,7 +136,7 @@ function delete_contacts($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'softdelete' => isset($options['softdelete']) ? $options['softdelete'] : true,
+        'softdelete' => $options['softdelete'] ?? true,
     ];
 
     if ($options['softdelete'] === true) {
@@ -146,8 +146,8 @@ function delete_contacts($queries, $options = [])
             'set'    => [
                 'deleted' => localdate('Y-m-d H:i:s'),
             ],
-            'where'  => isset($queries['where']) ? $queries['where'] : '',
-            'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'  => $queries['where'] ?? '',
+            'limit'  => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -156,8 +156,8 @@ function delete_contacts($queries, $options = [])
         // データを削除
         $resource = db_delete([
             'delete_from' => DATABASE_PREFIX . 'contacts',
-            'where'       => isset($queries['where']) ? $queries['where'] : '',
-            'limit'       => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'       => $queries['where'] ?? '',
+            'limit'       => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -246,7 +246,7 @@ function validate_contacts($queries, $options = [])
 function filter_contacts($queries, $options = [])
 {
     $options = [
-        'associate' => isset($options['associate']) ? $options['associate'] : false,
+        'associate' => $options['associate'] ?? false,
     ];
 
     if ($options['associate'] === true) {
@@ -286,7 +286,7 @@ function filter_contacts($queries, $options = [])
         }
 
         // 状況を取得
-        $status = isset($queries['status']) ? $queries['status'] : '';
+        $status = $queries['status'] ?? '';
         if ($status === 'all') {
             // すべての状況を対象にする（条件を付けない）
             $pagers[] = 'status=all';

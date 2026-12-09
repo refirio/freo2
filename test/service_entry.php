@@ -28,8 +28,8 @@ $_SERVER['REMOTE_ADDR']     = '127.0.0.1';
 $_SERVER['HTTP_USER_AGENT'] = 'freo/2';
 
 // パスワード認証時の表示を固定する（設定によって結果が変わらないようにする）
-$setting_title = isset($GLOBALS['setting']['restricted_password_title']) ? $GLOBALS['setting']['restricted_password_title'] : null;
-$setting_text  = isset($GLOBALS['setting']['restricted_password_text'])  ? $GLOBALS['setting']['restricted_password_text']  : null;
+$setting_title = $GLOBALS['setting']['restricted_password_title'] ?? null;
+$setting_text  = $GLOBALS['setting']['restricted_password_text']  ?? null;
 
 $GLOBALS['setting']['restricted_password_title'] = '要認証: ';
 $GLOBALS['setting']['restricted_password_text']  = '<p>パスワード認証により公開されます。</p>';
@@ -312,7 +312,7 @@ model('insert_attribute_sets', [
 // 公開エントリーの検索（パスワード認証の本文）テスト
 {
     // データ（認証していない状態）
-    $entry_passwords = isset($_SESSION['entry_passwords']) ? $_SESSION['entry_passwords'] : null;
+    $entry_passwords = $_SESSION['entry_passwords'] ?? null;
     unset($_SESSION['entry_passwords']);
 
     // 取得（伏せている本文の語で探す）
@@ -366,7 +366,7 @@ model('insert_attribute_sets', [
 // 検索できる型テスト
 {
     // データ（プラグインのデータを退避して、検索の対象にするものと外すものを用意する）
-    $plugins = isset($GLOBALS['plugin']) ? $GLOBALS['plugin'] : null;
+    $plugins = $GLOBALS['plugin'] ?? null;
 
     $GLOBALS['plugin'] = [
         'searchable' => [
@@ -967,7 +967,7 @@ $inserted_id = intval($entries[0]['id']);
 // パスワード認証テスト
 {
     // データ
-    $entry_passwords = isset($_SESSION['entry_passwords']) ? $_SESSION['entry_passwords'] : null;
+    $entry_passwords = $_SESSION['entry_passwords'] ?? null;
     unset($_SESSION['entry_passwords']);
 
     $test_entry = [
@@ -1306,7 +1306,7 @@ $inserted_id = intval($entries[0]['id']);
 // 一括削除の対象のテスト（型ごとに分けて控える）
 {
     // データ（ブラウザから流したときの、本物の選択を退避する）
-    $session_bulk = isset($_SESSION['bulk']) ? $_SESSION['bulk'] : null;
+    $session_bulk = $_SESSION['bulk'] ?? null;
     unset($_SESSION['bulk']);
 
     // 確認（1件ずつ選ぶ。ページの一覧からエントリーのIDを送っても、ページとして控えるだけ）

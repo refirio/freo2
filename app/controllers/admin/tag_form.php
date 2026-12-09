@@ -14,10 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'tag' => model('normalize_tags', [
-            'id'   => isset($_POST['id'])   ? $_POST['id']   : '',
-            'code' => isset($_POST['code']) ? $_POST['code'] : '',
-            'name' => isset($_POST['name']) ? $_POST['name'] : '',
-            'memo' => isset($_POST['memo']) ? $_POST['memo'] : '',
+            'id'   => $_POST['id']   ?? '',
+            'code' => $_POST['code'] ?? '',
+            'name' => $_POST['name'] ?? '',
+            'memo' => $_POST['memo'] ?? '',
         ]),
     ];
 

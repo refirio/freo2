@@ -104,11 +104,7 @@ if ($_POST['exec'] == 'install') {
                 error($value['name'] . 'は半角数字で入力してください。');
             }
         }
-        if (isset($_POST['setting'][$key])) {
-            $setting[$key] = $_POST['setting'][$key];
-        } else {
-            $setting[$key] = 0;
-        }
+        $setting[$key] = $_POST['setting'][$key] ?? 0;
     }
 
     $resource = service_theme_update([

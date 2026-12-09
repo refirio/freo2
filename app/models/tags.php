@@ -116,16 +116,16 @@ function delete_tags($queries, $options = [])
 {
     $queries = db_placeholder($queries);
     $options = [
-        'softdelete' => isset($options['softdelete']) ? $options['softdelete'] : true,
-        'tag'        => isset($options['tag'])        ? $options['tag']        : true,
+        'softdelete' => $options['softdelete'] ?? true,
+        'tag'        => $options['tag']        ?? true,
     ];
 
     // 削除するデータのIDを取得
     $tags = db_select([
         'select' => 'id',
         'from'   => DATABASE_PREFIX . 'tags AS tags',
-        'where'  => isset($queries['where']) ? $queries['where'] : '',
-        'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+        'where'  => $queries['where'] ?? '',
+        'limit'  => $queries['limit'] ?? '',
     ]);
 
     $ids = [];
@@ -151,8 +151,8 @@ function delete_tags($queries, $options = [])
                 'deleted' => localdate('Y-m-d H:i:s'),
                 'code'    => ['CONCAT(\'DELETED ' . localdate('YmdHis') . ' \', code)'],
             ],
-            'where'  => isset($queries['where']) ? $queries['where'] : '',
-            'limit'  => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'  => $queries['where'] ?? '',
+            'limit'  => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -161,8 +161,8 @@ function delete_tags($queries, $options = [])
         // データを削除
         $resource = db_delete([
             'delete_from' => DATABASE_PREFIX . 'tags',
-            'where'       => isset($queries['where']) ? $queries['where'] : '',
-            'limit'       => isset($queries['limit']) ? $queries['limit'] : '',
+            'where'       => $queries['where'] ?? '',
+            'limit'       => $queries['limit'] ?? '',
         ]);
         if (!$resource) {
             return $resource;
@@ -212,7 +212,7 @@ function normalize_tags($queries, $options = [])
 function validate_tags($queries, $options = [])
 {
     $options = [
-        'duplicate' => isset($options['duplicate']) ? $options['duplicate'] : true,
+        'duplicate' => $options['duplicate'] ?? true,
     ];
 
     $messages = [];
@@ -225,7 +225,7 @@ function validate_tags($queries, $options = [])
             $messages['code'] = 'コードは半角英数字で入力してください。';
         } elseif (!validator_between($queries['code'], 2, 80)) {
             $messages['code'] = 'コードは2文字以上80文字以内で入力してください。';
-        } elseif ($options['duplicate'] === true && duplicate_tags('code', $queries['code'], isset($queries['id']) ? $queries['id'] : null)) {
+        } elseif ($options['duplicate'] === true && duplicate_tags('code', $queries['code'], $queries['id'] ?? null)) {
             $messages['code'] = '入力されたコードはすでに使用されています。';
         }
     }
@@ -236,7 +236,7 @@ function validate_tags($queries, $options = [])
             $messages['name'] = '名前が入力されていません。';
         } elseif (!validator_max_length($queries['name'], 20)) {
             $messages['name'] = '名前は20文字以内で入力してください。';
-        } elseif ($options['duplicate'] === true && duplicate_tags('name', $queries['name'], isset($queries['id']) ? $queries['id'] : null)) {
+        } elseif ($options['duplicate'] === true && duplicate_tags('name', $queries['name'], $queries['id'] ?? null)) {
             $messages['name'] = '入力された名前はすでに使用されています。';
         }
     }

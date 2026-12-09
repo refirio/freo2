@@ -15,8 +15,8 @@ service('recaptcha.php');
 
 // 設定とセッションを退避（Googleに接続しない範囲だけを確認する）
 $recaptcha_enable  = $GLOBALS['config']['recaptcha_enable'];
-$session_recaptcha = isset($_SESSION['recaptcha']) ? $_SESSION['recaptcha'] : null;
-$post_recaptcha    = isset($_POST['g-recaptcha-response']) ? $_POST['g-recaptcha-response'] : null;
+$session_recaptcha = $_SESSION['recaptcha'] ?? null;
+$post_recaptcha    = $_POST['g-recaptcha-response'] ?? null;
 
 unset($_SESSION['recaptcha']);
 unset($_POST['g-recaptcha-response']);

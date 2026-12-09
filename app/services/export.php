@@ -109,8 +109,8 @@ function service_export_clean()
  */
 function service_export_select_published($type, $queries)
 {
-    $authority  = isset($GLOBALS['authority'])  ? $GLOBALS['authority']  : null;
-    $attributes = isset($GLOBALS['attributes']) ? $GLOBALS['attributes'] : null;
+    $authority  = $GLOBALS['authority']  ?? null;
+    $attributes = $GLOBALS['attributes'] ?? null;
     unset($GLOBALS['authority'], $GLOBALS['attributes']);
 
     $where = 'entries.public = ' . db_escape('all');

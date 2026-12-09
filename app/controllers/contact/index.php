@@ -16,10 +16,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'contact' => model('normalize_contacts', [
-            'name'    => isset($_POST['name'])    ? $_POST['name']    : '',
-            'email'   => isset($_POST['email'])   ? $_POST['email']   : '',
-            'subject' => isset($_POST['subject']) ? $_POST['subject'] : '',
-            'message' => isset($_POST['message']) ? $_POST['message'] : '',
+            'name'    => $_POST['name']    ?? '',
+            'email'   => $_POST['email']   ?? '',
+            'subject' => $_POST['subject'] ?? '',
+            'message' => $_POST['message'] ?? '',
         ]),
     ];
 

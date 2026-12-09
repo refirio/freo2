@@ -14,12 +14,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'comment' => model('normalize_comments', [
-            'id'         => isset($_POST['id'])         ? $_POST['id']         : '',
-            'contact_id' => isset($_POST['contact_id']) ? $_POST['contact_id'] : '',
-            'name'       => isset($_POST['name'])       ? $_POST['name']       : '',
-            'url'        => isset($_POST['url'])        ? $_POST['url']        : '',
-            'message'    => isset($_POST['message'])    ? $_POST['message']    : '',
-            'memo'       => isset($_POST['memo'])       ? $_POST['memo']       : '',
+            'id'         => $_POST['id']         ?? '',
+            'contact_id' => $_POST['contact_id'] ?? '',
+            'name'       => $_POST['name']       ?? '',
+            'url'        => $_POST['url']        ?? '',
+            'message'    => $_POST['message']    ?? '',
+            'memo'       => $_POST['memo']       ?? '',
         ]),
     ];
 

@@ -27,11 +27,11 @@ service('export.php');
 // 設定を固定する（設定によって結果が変わらないようにする）
 $setting_backups = [];
 foreach (['number_limit_entry' => 2, 'page_url_omission' => 0, 'export_url' => 'https://static.example.com/sub/'] as $key => $value) {
-    $setting_backups[$key] = isset($GLOBALS['setting'][$key]) ? $GLOBALS['setting'][$key] : null;
+    $setting_backups[$key] = $GLOBALS['setting'][$key] ?? null;
 
     $GLOBALS['setting'][$key] = $value;
 }
-$plugin_backup = isset($GLOBALS['plugin']) ? $GLOBALS['plugin'] : null;
+$plugin_backup = $GLOBALS['plugin'] ?? null;
 $GLOBALS['plugin'] = [];
 
 // 既存データ削除

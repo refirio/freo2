@@ -15,15 +15,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $post = [
         'user' => model('normalize_users', [
             'id'               => $_SESSION['auth']['user']['id'],
-            'username'         => isset($_POST['username'])         ? $_POST['username']         : '',
-            'password'         => isset($_POST['password'])         ? $_POST['password']         : '',
-            'password_confirm' => isset($_POST['password_confirm']) ? $_POST['password_confirm'] : '',
-            'name'             => isset($_POST['name'])             ? $_POST['name']             : '',
-            'email'            => isset($_POST['email'])            ? $_POST['email']            : '',
-            'url'              => isset($_POST['url'])              ? $_POST['url']              : '',
-            'text'             => isset($_POST['text'])             ? $_POST['text']             : '',
-            'twostep'          => isset($_POST['twostep'])          ? $_POST['twostep']          : '',
-            'twostep_email'    => isset($_POST['twostep_email'])    ? $_POST['twostep_email']    : '',
+            'username'         => $_POST['username']         ?? '',
+            'password'         => $_POST['password']         ?? '',
+            'password_confirm' => $_POST['password_confirm'] ?? '',
+            'name'             => $_POST['name']             ?? '',
+            'email'            => $_POST['email']            ?? '',
+            'url'              => $_POST['url']              ?? '',
+            'text'             => $_POST['text']             ?? '',
+            'twostep'          => $_POST['twostep']          ?? '',
+            'twostep_email'    => $_POST['twostep_email']    ?? '',
         ]),
     ];
 

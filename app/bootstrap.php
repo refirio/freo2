@@ -63,10 +63,10 @@ function app_dataset($get_key, $get_value, $set_key, $set_value)
     $set_keys = explode('.', $set_key);
 
     $get_key1 = $get_keys[0];
-    $get_key2 = isset($get_keys[1]) ? $get_keys[1] : null;
+    $get_key2 = $get_keys[1] ?? null;
 
     $set_key1 = $set_keys[0];
-    $set_key2 = isset($set_keys[1]) ? $set_keys[1] : null;
+    $set_key2 = $set_keys[1] ?? null;
 
     $data_sets = model('select_' . $get_key1, [
         'where' => $get_key1 . '.' . $get_key2 . ' IN(' . implode(',', array_map('db_escape', $get_value)) . ')',
@@ -338,10 +338,10 @@ function app_data_setting($definition, $key, $default = null)
 
     // 本体は本体の設定、プラグインはそのプラグインの設定から読む（保存されていなければ、プラグインの設定の初期値）
     if (empty($definition['plugin'])) {
-        $setting = isset($GLOBALS['setting']) ? $GLOBALS['setting'] : [];
+        $setting = $GLOBALS['setting'] ?? [];
     } else {
-        $plugin  = isset($GLOBALS['plugin'][$definition['plugin']]) ? $GLOBALS['plugin'][$definition['plugin']] : [];
-        $setting = (isset($plugin['setting']) ? $plugin['setting'] : []) + (isset($plugin['setting_default']) ? $plugin['setting_default'] : []);
+        $plugin  = $GLOBALS['plugin'][$definition['plugin']] ?? [];
+        $setting = ($plugin['setting'] ?? []) + ($plugin['setting_default'] ?? []);
     }
 
     return array_key_exists($name, $setting) ? $setting[$name] : $default;

@@ -14,11 +14,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'widget' => model('normalize_widgets', [
-            'id'    => isset($_POST['id'])    ? $_POST['id']    : '',
-            'code'  => isset($_POST['code'])  ? $_POST['code']  : '',
-            'title' => isset($_POST['title']) ? $_POST['title'] : '',
-            'text'  => isset($_POST['text'])  ? $_POST['text']  : '',
-            'memo'  => isset($_POST['memo'])  ? $_POST['memo']  : '',
+            'id'    => $_POST['id']    ?? '',
+            'code'  => $_POST['code']  ?? '',
+            'title' => $_POST['title'] ?? '',
+            'text'  => $_POST['text']  ?? '',
+            'memo'  => $_POST['memo']  ?? '',
         ]),
     ];
 

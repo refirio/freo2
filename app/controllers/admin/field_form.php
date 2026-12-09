@@ -14,16 +14,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 入力データを整理
     $post = [
         'field' => model('normalize_fields', [
-            'id'          => isset($_POST['id'])          ? $_POST['id']          : '',
-            'type_id'     => isset($_POST['type_id'])     ? $_POST['type_id']     : '',
-            'code'        => isset($_POST['code'])        ? $_POST['code']        : '',
-            'name'        => isset($_POST['name'])        ? $_POST['name']        : '',
-            'kind'        => isset($_POST['kind'])        ? $_POST['kind']        : '',
-            'validation'  => isset($_POST['validation'])  ? $_POST['validation']  : '',
-            'choices'     => isset($_POST['choices'])     ? $_POST['choices']     : '',
-            'initial'     => isset($_POST['initial'])     ? $_POST['initial']     : '',
-            'explanation' => isset($_POST['explanation']) ? $_POST['explanation'] : '',
-            'memo'        => isset($_POST['memo'])        ? $_POST['memo']        : '',
+            'id'          => $_POST['id']          ?? '',
+            'type_id'     => $_POST['type_id']     ?? '',
+            'code'        => $_POST['code']        ?? '',
+            'name'        => $_POST['name']        ?? '',
+            'kind'        => $_POST['kind']        ?? '',
+            'validation'  => $_POST['validation']  ?? '',
+            'choices'     => $_POST['choices']     ?? '',
+            'initial'     => $_POST['initial']     ?? '',
+            'explanation' => $_POST['explanation'] ?? '',
+            'memo'        => $_POST['memo']        ?? '',
         ]),
     ];
 

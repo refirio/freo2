@@ -43,8 +43,8 @@ function service_contact_insert($queries, $options = [])
 function service_contact_update($queries, $options = [])
 {
     $options = [
-        'id'     => isset($options['id'])     ? $options['id']     : null,
-        'update' => isset($options['update']) ? $options['update'] : null,
+        'id'     => $options['id']     ?? null,
+        'update' => $options['update'] ?? null,
     ];
 
     // 最終編集日時を確認

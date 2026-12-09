@@ -76,9 +76,9 @@ function service_comment_normalize($data, $entry)
 {
     return model('normalize_comments', [
         'entry_id' => $entry['id'],
-        'name'     => isset($data['name'])    ? $data['name']    : '',
-        'url'      => isset($data['url'])     ? $data['url']     : '',
-        'message'  => isset($data['message']) ? $data['message'] : '',
+        'name'     => $data['name']    ?? '',
+        'url'      => $data['url']     ?? '',
+        'message'  => $data['message'] ?? '',
     ]);
 }
 
@@ -171,8 +171,8 @@ function service_comment_insert($queries, $options = [])
 function service_comment_update($queries, $options = [])
 {
     $options = [
-        'id'     => isset($options['id'])     ? $options['id']     : null,
-        'update' => isset($options['update']) ? $options['update'] : null,
+        'id'     => $options['id']     ?? null,
+        'update' => $options['update'] ?? null,
     ];
 
     // 最終編集日時を確認

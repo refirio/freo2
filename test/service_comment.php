@@ -188,7 +188,7 @@ $inserted_id = intval($comments[0]['id']);
 }
 
 // ログイン状態を退避（ブラウザから実行したときに、本物のログイン状態を変えないため）
-$auth = isset($_SESSION['auth']) ? $_SESSION['auth'] : null;
+$auth = $_SESSION['auth'] ?? null;
 unset($_SESSION['auth']);
 
 // コメントの受付の確認テスト
@@ -287,7 +287,7 @@ if ($auth !== null) {
 // コメントの対象の取得テスト
 {
     // データ（プラグインの型は、データの定義を持つ有効なプラグインとして用意する）
-    $plugin_backup = isset($GLOBALS['plugin']) ? $GLOBALS['plugin'] : null;
+    $plugin_backup = $GLOBALS['plugin'] ?? null;
     $GLOBALS['plugin'] = [
         'gallerytest' => [
             'data' => [

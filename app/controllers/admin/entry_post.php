@@ -18,8 +18,8 @@ $approve = $GLOBALS['setting']['entry_use_approve'] ? 0 : 1;
 
 // アップロードファイル
 $files = [
-    'pictures'  => isset($_SESSION['file']['entry']['pictures'])  ? $_SESSION['file']['entry']['pictures']  : [],
-    'thumbnail' => isset($_SESSION['file']['entry']['thumbnail']) ? $_SESSION['file']['entry']['thumbnail'] : [],
+    'pictures'  => $_SESSION['file']['entry']['pictures']  ?? [],
+    'thumbnail' => $_SESSION['file']['entry']['thumbnail'] ?? [],
 ];
 $fields = model('select_fields', [
     'select' => 'id',
@@ -37,7 +37,7 @@ if (!empty($fields)) {
         } else {
             $key = 'field_' . $_SESSION['post']['entry']['id'] . '_' . $field['id'];
         }
-        $files[$key] = isset($_SESSION['file']['field'][$key]) ? $_SESSION['file']['field'][$key] : [];
+        $files[$key] = $_SESSION['file']['field'][$key] ?? [];
     }
 }
 

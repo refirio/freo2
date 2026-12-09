@@ -142,7 +142,7 @@ function service_log_record($message = null, $model = null, $exec = null)
 function service_log_purge($retention = null)
 {
     if ($retention === null) {
-        $retention = isset($GLOBALS['config']['log_retention']) ? $GLOBALS['config']['log_retention'] : 0;
+        $retention = $GLOBALS['config']['log_retention'] ?? 0;
     }
     $retention = intval($retention);
 
