@@ -12,6 +12,7 @@ if (!isset($_GET['_test'])) {
 // ライブラリを読み込み
 model('entries.php');
 model('contacts.php');
+model('comments.php');
 model('users.php');
 service('dashboard.php');
 
@@ -70,6 +71,17 @@ $setting_backup = isset($GLOBALS['setting']) ? $GLOBALS['setting'] : null;
     test_equals('body contact count', intval($dashboard['communication']['boxes'][0]['count']), intval($count[0]['count']));
     test_equals('body contact label', $dashboard['communication']['boxes'][0]['label'], '未対応');
 
+    // 結果（コメントはお問い合わせの次。承認の設定に関係なく、未承認を出す）
+    $count = db_select([
+        'select' => 'COUNT(*) AS count',
+        'from'   => DATABASE_PREFIX . 'comments',
+        'where'  => 'deleted IS NULL AND approved = 0',
+    ]);
+    test_equals('body comment name', $dashboard['communication']['boxes'][1]['name'], 'コメント');
+    test_equals('body comment list', $dashboard['communication']['boxes'][1]['list'], '/admin/comment');
+    test_equals('body comment label', $dashboard['communication']['boxes'][1]['label'], '未承認');
+    test_equals('body comment other', intval($dashboard['communication']['boxes'][1]['other']), intval($count[0]['count']));
+
     $count = db_select([
         'select' => 'COUNT(*) AS count',
         'from'   => DATABASE_PREFIX . 'users',
@@ -116,7 +128,7 @@ $setting_backup = isset($GLOBALS['setting']) ? $GLOBALS['setting'] : null;
     // 結果（本体のボックスのあとに並ぶ。段を省略したボックスはコンテンツ）
     test_equals('plugin content last', end($contents), 'テストの注文');
     test_equals('plugin content after body', array_search('テストの注文', $contents) > array_search('ページ', $contents), true);
-    test_equals('plugin communication', $communications, ['お問い合わせ', 'テストの問い合わせ']);
+    test_equals('plugin communication', $communications, ['お問い合わせ', 'コメント', 'テストの問い合わせ']);
 
     // 結果（名前の無いボックス・知らない段は出さない。関数が無い・配列を返さないプラグインは何も足さない）
     test_equals('plugin box without name', in_array('', $contents, true), false);

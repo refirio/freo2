@@ -1143,9 +1143,9 @@ function myplugin_dashboard()
     return [
         [
             'group' => 'content',          // 段（content・communication・system。省略すると content）
-            'name'  => '注文',              // 名前（見出しは「注文数」になる）
-            'count' => 18,                  // 件数（list へのリンクになる）
-            'list'  => '/admin/myorder',    // 一覧画面（省略するとリンクなし）
+            'name'  => '注文',              // 名前（ボックスの見出しになる）
+            'count' => 18,                  // 件数
+            'list'  => '/admin/myorder',    // 一覧画面（ボックス全体がリンクになる。省略するとリンクなし）
             'label' => '未完了',            // 件数の後ろに「/ 未完了 3」と出す（省略すると出さない）
             'other' => 3,
         ],
@@ -1155,7 +1155,7 @@ function myplugin_dashboard()
 
 - 関数は、ダッシュボードを開いたときだけ呼ばれます。
 - 段ごとに見られる権限は本体と同じです(コンテンツは投稿者以上、コミュニケーションは閲覧者以上、システムは管理者だけ)。
-- ボックスは、本体のボックス(コンテンツは `data` の型ごと、コミュニケーションはお問い合わせ、システムはユーザー)の後ろに並びます。処理は [app/services/dashboard.php](app/services/dashboard.php) です。
+- ボックスは、本体のボックス(コンテンツは `data` の型ごと、コミュニケーションはお問い合わせ・コメント、システムはユーザー)の後ろに並びます。処理は [app/services/dashboard.php](app/services/dashboard.php) です。
 
 **プラグインの `config.php` では `app_config()` を使わず、そのまま代入してください**(`$GLOBALS['plugin']['myplugin']['option'] = [...]`)。`app_config()` は本体の設定を定数で上書きするための仕組みなので、本体と同じ定数名を書くと、**本体を上書きしたときにプラグインの値まで同じ配列に差し替わります。**
 

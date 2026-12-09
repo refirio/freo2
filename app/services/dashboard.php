@@ -23,6 +23,7 @@ function service_dashboard_boxes($power)
     $functions = [
         'service_dashboard_content',
         'service_dashboard_contact',
+        'service_dashboard_comment',
         'service_dashboard_user',
     ];
     if (isset($GLOBALS['plugin']) && is_array($GLOBALS['plugin'])) {
@@ -172,6 +173,37 @@ function service_dashboard_contact()
             'list'  => '/admin/contact',
             'label' => '未対応',
             'other' => $opened[0]['count'],
+        ],
+    ];
+}
+
+/**
+ * コメントのボックス
+ *
+ * @return array
+ */
+function service_dashboard_comment()
+{
+    $count = model('select_comments', [
+        'select' => 'COUNT(*) AS count',
+    ], [
+        'associate' => true,
+    ]);
+    $not_approved = model('select_comments', [
+        'select' => 'COUNT(*) AS count',
+        'where'  => 'comments.approved = 0',
+    ], [
+        'associate' => true,
+    ]);
+
+    return [
+        [
+            'group' => 'communication',
+            'name'  => 'コメント',
+            'count' => $count[0]['count'],
+            'list'  => '/admin/comment',
+            'label' => '未承認',
+            'other' => $not_approved[0]['count'],
         ],
     ];
 }

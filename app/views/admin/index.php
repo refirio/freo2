@@ -26,9 +26,9 @@
                     <?php foreach ($group['boxes'] as $box) : ?>
                     <div class="col-md-3">
                         <div class="card shadow-sm mb-3">
-                            <div class="card-header"><?php h($box['name']) ?>数</div>
+                            <div class="card-header"><?php if ($box['list'] !== null) : ?><a href="<?php t(MAIN_FILE) ?><?php t($box['list']) ?>" class="stretched-link"><?php h($box['name']) ?></a><?php else : ?><?php h($box['name']) ?><?php endif ?></div>
                             <div class="card-body text-center">
-                                <span class="fs-4"><?php if ($box['list'] !== null) : ?><a href="<?php t(MAIN_FILE) ?><?php t($box['list']) ?>"><?php h($box['count']) ?></a><?php else : ?><?php h($box['count']) ?><?php endif ?></span><?php if ($box['label'] !== null) : ?> / <?php h($box['label']) ?> <?php h($box['other']) ?><?php endif ?>
+                                <span class="fs-4"><?php h($box['count']) ?></span><?php if ($box['label'] !== null) : ?> / <?php h($box['label']) ?> <?php h($box['other']) ?><?php endif ?>
                             </div>
                         </div>
                     </div>
