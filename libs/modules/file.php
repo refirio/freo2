@@ -695,6 +695,32 @@ function file_mimetype($file)
 }
 
 /**
+ * Get the Exif orientation of the file.
+ *
+ * @param string $file
+ *
+ * @return int
+ */
+function file_orientation($file)
+{
+    if (!regexp_match('\.(jpeg|jpg|jpe)$', $file) || !function_exists('exif_read_data')) {
+        return 1;
+    }
+
+    $exif = @exif_read_data($file);
+    if (!is_array($exif) || !isset($exif['Orientation'])) {
+        return 1;
+    }
+
+    $orientation = (int) $exif['Orientation'];
+    if ($orientation < 1 || $orientation > 8) {
+        return 1;
+    }
+
+    return $orientation;
+}
+
+/**
  * Resize the file.
  *
  * @param string $original
@@ -713,16 +739,28 @@ function file_resize($original, $output, $output_width, $output_height, $quality
 
     list($original_width, $original_height) = file_info($original);
 
-    if ($original_width > $output_width) {
-        $width  = $output_width;
+    $orientation = file_orientation($original);
+    if ($orientation > 1 && (!function_exists('imagerotate') || !function_exists('imageflip'))) {
+        $orientation = 1;
+    }
+    if ($orientation >= 5) {
+        $limit_width  = $output_height;
+        $limit_height = $output_width;
+    } else {
+        $limit_width  = $output_width;
+        $limit_height = $output_height;
+    }
+
+    if ($original_width > $limit_width) {
+        $width  = $limit_width;
         $height = ($width / $original_width) * $original_height;
     } else {
         $width  = $original_width;
         $height = $original_height;
     }
-    if ($height > $output_height) {
-        $width  = ($output_height / $height) * $width;
-        $height = $output_height;
+    if ($height > $limit_height) {
+        $width  = ($limit_height / $height) * $width;
+        $height = $limit_height;
     }
     $width  = max(1, (int) round($width));
     $height = max(1, (int) round($height));
@@ -782,6 +820,28 @@ function file_resize($original, $output, $output_width, $output_height, $quality
     $result = imagecopyresampled($thumbnail, $file, 0, 0, 0, 0, $width, $height, $original_width, $original_height);
     if ($result === false) {
         return false;
+    }
+
+    if ($orientation > 1) {
+        if ($orientation === 3) {
+            $rotated = imagerotate($thumbnail, 180, 0);
+        } elseif ($orientation === 5 || $orientation === 6) {
+            $rotated = imagerotate($thumbnail, -90, 0);
+        } elseif ($orientation === 7 || $orientation === 8) {
+            $rotated = imagerotate($thumbnail, 90, 0);
+        } else {
+            $rotated = $thumbnail;
+        }
+        if ($rotated === false) {
+            return false;
+        }
+        $thumbnail = $rotated;
+
+        if ($orientation === 2 || $orientation === 5 || $orientation === 7) {
+            imageflip($thumbnail, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 4) {
+            imageflip($thumbnail, IMG_FLIP_VERTICAL);
+        }
     }
 
     if ($output) {

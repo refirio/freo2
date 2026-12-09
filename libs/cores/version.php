@@ -6,5 +6,5 @@
 
 *******************************************************************************/
 
-define('VERSION_NUMBER', '9.4.6');
-define('VERSION_UPDATE', '2026-11-09');
+define('VERSION_NUMBER', '9.5.0');
+define('VERSION_UPDATE', '2026-12-09');
