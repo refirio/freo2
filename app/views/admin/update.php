@@ -51,7 +51,11 @@
             <?php endif ?>
 
             <?php if (empty($_view['update_targets'])) : ?>
+            <?php if (empty($_view['update_removed']['delete'])) : ?>
+            <div class="alert alert-secondary">システムの更新は必要ありません。</div>
+            <?php else : ?>
             <div class="alert alert-secondary">データベースの更新は必要ありません。</div>
+            <?php endif ?>
 
             <?php if (!empty($_view['update_remove_results']['failed'])) : ?>
             <div class="alert alert-danger">
