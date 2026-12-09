@@ -27,6 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     error('指定された拡張子は使用できません。', ['token' => token('create')]);
                 }
             }
+
+            service_image_shrink($_FILES['medias']['tmp_name'][$i], $_FILES['medias']['name'][$i]);
+
             if (service_storage_put($GLOBALS['config']['file_target']['temp'] . session_id() . '_' . $_FILES['medias']['name'][$i], file_get_contents($_FILES['medias']['tmp_name'][$i])) === false) {
                 error('ファイルを保存できません。', ['token' => token('create')]);
             }

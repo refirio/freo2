@@ -1037,7 +1037,7 @@ function set_file_entries($entry_id, $files, $picture_files)
                     $field_set = $field_sets[0];
 
                     if (service_storage_exist($GLOBALS['config']['file_target']['field'] . $key . '/' . $field_set['text'])) {
-                        service_storage_remove($GLOBALS['config']['file_target']['field'] . $key . '/' . $field_set['text']);
+                        remove_file_entries($GLOBALS['config']['file_target']['field'] . $key . '/' . $field_set['text']);
 
                         $resource = model('delete_field_sets', [
                             'where' => [
@@ -1072,7 +1072,7 @@ function set_file_entries($entry_id, $files, $picture_files)
                 }
 
                 if (service_storage_exist($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $entry['thumbnail'])) {
-                    service_storage_remove($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $entry['thumbnail']);
+                    remove_file_entries($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $entry['thumbnail']);
 
                     $resource = db_update([
                         'update' => DATABASE_PREFIX . 'entries',
@@ -1116,7 +1116,7 @@ function set_file_entries($entry_id, $files, $picture_files)
             }
 
             if (service_storage_exist($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $picture)) {
-                service_storage_remove($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $picture);
+                remove_file_entries($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $picture);
             }
         }
     }
@@ -1151,7 +1151,7 @@ function set_file_entries($entry_id, $files, $picture_files)
                         continue;
                     }
 
-                    if (set_file_entries_put($directory . $filename, $data) === false) {
+                    if (put_file_entries($directory . $filename, $data) === false) {
                         error('ファイル ' . $filename . ' を保存できません。');
                     }
                 }
@@ -1165,7 +1165,7 @@ function set_file_entries($entry_id, $files, $picture_files)
 
                 service_storage_put($directory);
 
-                if (set_file_entries_put($directory . $filename, $files[$file]) === false) {
+                if (put_file_entries($directory . $filename, $files[$file]) === false) {
                     error('ファイル ' . $filename . ' を保存できません。');
                 } else {
                     if ($target === 'field') {
@@ -1230,22 +1230,57 @@ function set_file_entries($entry_id, $files, $picture_files)
 /**
  * アップロードされたファイルを保存（一時ファイルがあれば複製する。内容を読み込まないので、大きなファイルでもメモリを使わない。一時ファイルは呼び出し側が後で削除する）
  *
+ * サムネイルは、保存先と同じディレクトリの thumbnails の中に置く（app_file_thumbnail()）
+ *
  * @param string $key
- * @param array  $file ['name' => ファイル名, 'temp' => 一時ファイルの場所] または ['name' => ファイル名, 'data' => 内容]
+ * @param array  $file ['name' => ファイル名, 'temp' => 一時ファイルの場所, 'temp_thumbnail' => サムネイルの一時ファイルの場所（省略可）] または ['name' => ファイル名, 'data' => 内容]
  *
  * @return bool
  */
-function set_file_entries_put($key, $file)
+function put_file_entries($key, $file)
 {
     if (isset($file['temp'])) {
         if (!service_storage_exist($file['temp'])) {
             return false;
         }
 
-        return service_storage_copy($key, $file['temp']);
+        $result = service_storage_copy($key, $file['temp']);
+    } else {
+        $result = service_storage_put($key, $file['data']);
+    }
+    if ($result === false) {
+        return false;
     }
 
-    return service_storage_put($key, $file['data']);
+    // サムネイルの一時ファイルがあれば、一緒に複製する（無ければ、同じ名前の前のファイルのサムネイルが残らないように削除する）
+    $thumbnail = app_file_thumbnail($key);
+
+    if (isset($file['temp_thumbnail']) && service_storage_exist($file['temp_thumbnail'])) {
+        service_storage_put(dirname($thumbnail) . '/');
+        service_storage_copy($thumbnail, $file['temp_thumbnail']);
+    } elseif (service_storage_exist($thumbnail)) {
+        service_storage_remove($thumbnail);
+    }
+
+    return $result;
+}
+
+/**
+ * 保存したファイルを削除（サムネイルがあれば一緒に削除する）
+ *
+ * @param string $key
+ *
+ * @return bool
+ */
+function remove_file_entries($key)
+{
+    $thumbnail = app_file_thumbnail($key);
+
+    if (service_storage_exist($thumbnail)) {
+        service_storage_remove($thumbnail);
+    }
+
+    return service_storage_remove($key);
 }
 
 /**

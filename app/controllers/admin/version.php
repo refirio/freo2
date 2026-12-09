@@ -13,7 +13,7 @@ if (preg_match('/^(\S+)/', $server_version, $matches)) {
 // PHP
 $php_version = 'PHP ' . PHP_VERSION;
 
-// 画像処理（メディアのサムネイルを作成できる形式を確認する）
+// 画像処理（縮小・サムネイルの作成ができる形式を確認する）
 $gd_formats = [];
 
 foreach ([
@@ -51,6 +51,10 @@ if (empty($gd_formats)) {
     }
 
     $gd_version .= ' / ' . implode('・', $gd_formats);
+
+    if (function_exists('exif_read_data')) {
+        $gd_version .= ' / Exif';
+    }
 }
 
 // データベース

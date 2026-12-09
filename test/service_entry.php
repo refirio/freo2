@@ -1037,6 +1037,64 @@ $inserted_id = intval($entries[0]['id']);
     test_equals('entry file clear temp (pictures)', is_file($file['temp']), false);
     test_equals('entry file clear temp (thumbnail)', is_file($file2['temp']), false);
 
+    // 確認（画像としてアップロードしても、画像として開けないデータならサムネイルは作らず、そのまま保存すること）
+    $file3 = service_entry_file_upload('写真.jpg', $GLOBALS['config']['file_target']['temp'] . 'upload.tmp', true);
+
+    // 結果
+    test_array_not_haskey('entry file upload image (broken) thumbnail', $file3, 'temp_thumbnail');
+    test_equals('entry file upload image (broken) content', file_get_contents($file3['temp']), '画像のつもりのデータ');
+
+    if (!function_exists('imagecreatetruecolor') || !function_exists('imagecopyresampled') || !function_exists('imagecreatefrompng') || !function_exists('imagepng')) {
+        test_skip('entry file upload image', 'GDが有効ではありません。');
+    } else {
+        // データ（設定より大きい画像）
+        $resize_width  = $GLOBALS['config']['resize_width'];
+        $resize_height = $GLOBALS['config']['resize_height'];
+
+        $GLOBALS['config']['resize_width']  = 600;
+        $GLOBALS['config']['resize_height'] = 600;
+
+        imagepng(imagecreatetruecolor(1200, 900), $GLOBALS['config']['file_target']['temp'] . 'upload_image.tmp');
+        copy($GLOBALS['config']['file_target']['temp'] . 'upload_image.tmp', $GLOBALS['config']['file_target']['temp'] . 'upload_file.tmp');
+
+        // 確認（画像としてアップロード）
+        $file4 = service_entry_file_upload('photo.png', $GLOBALS['config']['file_target']['temp'] . 'upload_image.tmp', true);
+
+        // 結果（設定の大きさに縮小され、サムネイルの一時ファイルも作られること）
+        $size           = getimagesize($file4['temp']);
+        $thumbnail_size = getimagesize($file4['temp_thumbnail']);
+
+        test_equals('entry file upload image temp_thumbnail', $file4['temp_thumbnail'], $file4['temp'] . '_thumbnail');
+        test_equals('entry file upload image size', [$size[0], $size[1]], [600, 450]);
+        test_equals('entry file upload image thumbnail size', [$thumbnail_size[0], $thumbnail_size[1]], [$GLOBALS['config']['thumbnail_width'], intval($GLOBALS['config']['thumbnail_width'] * 3 / 4)]);
+
+        // 確認（ファイルとしてアップロード）
+        $file5 = service_entry_file_upload('photo.png', $GLOBALS['config']['file_target']['temp'] . 'upload_file.tmp');
+
+        // 結果（縮小されず、サムネイルも作られないこと）
+        $size = getimagesize($file5['temp']);
+
+        test_equals('entry file upload file size', [$size[0], $size[1]], [1200, 900]);
+        test_array_not_haskey('entry file upload file thumbnail', $file5, 'temp_thumbnail');
+
+        // 確認（破棄）
+        $_SESSION['file'] = [
+            'entry' => [
+                'pictures'  => [$file4],
+                'thumbnail' => $file5,
+            ],
+        ];
+
+        service_entry_file_clear();
+
+        // 結果（サムネイルの一時ファイルも消えること）
+        test_equals('entry file clear temp (image)', is_file($file4['temp']), false);
+        test_equals('entry file clear temp (image thumbnail)', is_file($file4['temp_thumbnail']), false);
+
+        $GLOBALS['config']['resize_width']  = $resize_width;
+        $GLOBALS['config']['resize_height'] = $resize_height;
+    }
+
     // 設定とセッションを元に戻す
     directory_rmdir($GLOBALS['config']['file_target']['temp']);
 
@@ -1162,7 +1220,7 @@ $inserted_id = intval($entries[0]['id']);
         ['id' => 99, 'kind' => 'image', 'name' => '画像'],
         ['id' => 97, 'kind' => 'file',  'name' => 'ファイル'],
     ];
-    $preview_url = MAIN_FILE . '/admin/file?_type=image';
+    $preview_url = MAIN_FILE . '/admin/file?_type=image&size=thumbnail';
 
     // 確認（新規登録）
     $preview = service_entry_preview($preview_entry, $preview_type, $preview_fields, $preview_categories, $preview_attributes);

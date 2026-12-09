@@ -256,12 +256,19 @@ $GLOBALS['config']['export_static'] = app_config('APP_EXPORT_STATIC', ['css/', '
 /* HTML出力でサーバーに出力するときの出力先（公開ディレクトリからの相対パス。.htaccess がこの場所のページを返すので、変えられないようにしている。テスト中は tests の中を使う） */
 $GLOBALS['config']['export_directory'] = app_test() ? 'files/tests/html/' : 'files/html/';
 
-/* 画像リサイズ時のサイズ（メディアのサムネイルに使用。縦横比を保ってこの範囲に収める） */
-$GLOBALS['config']['resize_width'] = app_config('APP_RESIZE_WIDTH', 400);
-$GLOBALS['config']['resize_height'] = app_config('APP_RESIZE_HEIGHT', 400);
+/* 画像リサイズ時のサイズ（アップロードした画像がこれより大きければ、縦横比を保ってこの範囲に収める。どちらかを 0 にすると縮小しない） */
+$GLOBALS['config']['resize_width'] = app_config('APP_RESIZE_WIDTH', 2000);
+$GLOBALS['config']['resize_height'] = app_config('APP_RESIZE_HEIGHT', 2000);
 
 /* 画像リサイズ時のJpeg画質 */
 $GLOBALS['config']['resize_quality'] = app_config('APP_RESIZE_QUALITY', 85);
+
+/* サムネイル作成時のサイズ（縦横比を保ってこの範囲に収める） */
+$GLOBALS['config']['thumbnail_width'] = app_config('APP_THUMBNAIL_WIDTH', 400);
+$GLOBALS['config']['thumbnail_height'] = app_config('APP_THUMBNAIL_HEIGHT', 400);
+
+/* サムネイル作成時のJpeg画質 */
+$GLOBALS['config']['thumbnail_quality'] = app_config('APP_THUMBNAIL_QUALITY', 85);
 
 /* アップロードできるメディア拡張子 */
 $GLOBALS['config']['media_ext'] = app_config('APP_MEDIA_EXT', ['png', 'jpeg', 'jpg', 'jpe', 'gif', 'txt', 'csv', 'pdf', 'docx', 'xlsx', 'pptx']);

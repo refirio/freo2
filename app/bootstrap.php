@@ -233,6 +233,24 @@ function app_file_url($target, $key, $name)
 }
 
 /**
+ * Return the thumbnail key for uploaded file.
+ *
+ * @param string $key
+ *
+ * @return string
+ */
+function app_file_thumbnail($key)
+{
+    // 元のファイルと同じディレクトリの thumbnails の中に、同じ名前で置く（保存したファイル名には必ず拡張子があるので、利用者のファイルとはぶつからない）
+    $position = strrpos($key, '/');
+    if ($position === false) {
+        return 'thumbnails/' . $key;
+    }
+
+    return substr($key, 0, $position + 1) . 'thumbnails/' . substr($key, $position + 1);
+}
+
+/**
  * Return the formatted file size.
  *
  * @param int $size

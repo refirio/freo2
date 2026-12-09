@@ -1278,12 +1278,14 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     // データ（アップロードされたファイルは一時ファイルに入っていて、セッションには名前と場所だけがある）
     directory_mkdir($file_directory . 'temps/');
     file_put_contents($file_directory . 'temps/upload4', 'photo4のデータ');
+    file_put_contents($file_directory . 'temps/upload4_thumbnail', 'photo4のサムネイル');
 
     $test_files = [
         'pictures' => [
             [
-                'name' => 'photo4.jpg',
-                'temp' => $file_directory . 'temps/upload4',
+                'name'           => 'photo4.jpg',
+                'temp'           => $file_directory . 'temps/upload4',
+                'temp_thumbnail' => $file_directory . 'temps/upload4_thumbnail',
             ],
         ],
     ];
@@ -1294,6 +1296,43 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     // 結果（一時ファイルの内容で保存され、一時ファイルは残ること。消すのは登録の後の service_entry_file_clear()）
     test_equals('set file entries pictures (temp)', file_get_contents($file_entry_directory . 'photo4.jpg'), 'photo4のデータ');
     test_equals('set file entries pictures (temp kept)', is_file($file_directory . 'temps/upload4'), true);
+
+    // 結果（サムネイルの一時ファイルは、同じディレクトリの thumbnails の中に複製されること）
+    test_equals('set file entries pictures (thumbnail key)', app_file_thumbnail($file_entry_directory . 'photo4.jpg'), $file_entry_directory . 'thumbnails/photo4.jpg');
+    test_equals('set file entries pictures (thumbnail)', file_get_contents($file_entry_directory . 'thumbnails/photo4.jpg'), 'photo4のサムネイル');
+    test_equals('set file entries pictures (thumbnail kept)', is_file($file_directory . 'temps/upload4_thumbnail'), true);
+
+    // データ（同じ名前の画像を、サムネイル無しでアップロードし直す）
+    file_put_contents($file_directory . 'temps/upload5', 'photo4の新しいデータ');
+
+    $test_files = [
+        'pictures' => [
+            [
+                'name' => 'photo4.jpg',
+                'temp' => $file_directory . 'temps/upload5',
+            ],
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg', 'photo4.jpg']);
+
+    // 結果（前の画像のサムネイルが残らないこと）
+    test_equals('set file entries pictures (replaced)', file_get_contents($file_entry_directory . 'photo4.jpg'), 'photo4の新しいデータ');
+    test_equals('set file entries pictures (stale thumbnail removed)', is_file($file_entry_directory . 'thumbnails/photo4.jpg'), false);
+
+    // データ（次の削除のテストのために、サムネイル付きで保存し直す）
+    $test_files = [
+        'pictures' => [
+            [
+                'name'           => 'photo4.jpg',
+                'temp'           => $file_directory . 'temps/upload4',
+                'temp_thumbnail' => $file_directory . 'temps/upload4_thumbnail',
+            ],
+        ],
+    ];
+
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg', 'photo4.jpg']);
 }
 
 // 画像の削除テスト
@@ -1309,6 +1348,10 @@ $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . 
     // 結果（選ばれなくなった画像が削除されること）
     test_equals('set file entries pictures (removed)', is_file($file_entry_directory . 'photo2.jpg'), false);
     test_equals('set file entries pictures (kept)', is_file($file_entry_directory . 'photo1.jpg'), true);
+
+    // 結果（削除された画像のサムネイルも削除されること）
+    test_equals('set file entries pictures (removed photo4)', is_file($file_entry_directory . 'photo4.jpg'), false);
+    test_equals('set file entries pictures (removed thumbnail)', is_file($file_entry_directory . 'thumbnails/photo4.jpg'), false);
 
     $entries = model('select_entries', [
         'select' => 'pictures',

@@ -133,7 +133,7 @@ if (!$gd) {
     test_skip('thumbnail tests', 'GDが有効ではありません。');
 } else {
     // 一時ファイルが残らないことを確認するため、テスト開始時の数を控えておく
-    $temp_count = count(glob(sys_get_temp_dir() . '/media_*'));
+    $temp_count = count(glob(sys_get_temp_dir() . '/image_*'));
 
     // 画像を作成
     test_media_image($media_directory . 'landscape.jpg', 800, 600);
@@ -236,7 +236,7 @@ if (!$gd) {
     // 一時ファイルの削除テスト
     {
         // 結果（成功・失敗のどちらでも一時ファイルが残らないこと）
-        test_equals('create thumbnail temp', count(glob(sys_get_temp_dir() . '/media_*')), $temp_count);
+        test_equals('create thumbnail temp', count(glob(sys_get_temp_dir() . '/image_*')), $temp_count);
     }
 
     // サムネイルの一覧テスト

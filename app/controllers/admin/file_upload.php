@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // 内容は一時ファイルに保存し、セッションには名前と場所だけを入れる（セッションに入れると、大きなファイルで画面が開けなくなるため）
-                $file = service_entry_file_upload($_FILES[$_GET['key']]['name'][$index], $tmp_name);
+                $file = service_entry_file_upload($_FILES[$_GET['key']]['name'][$index], $tmp_name, $_GET['format'] === 'image');
                 if ($file === false) {
                     error('ファイルを保存できません。', ['token' => token('create')]);
                 }
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $files[] = [
                     'name'     => $_FILES[$_GET['key']]['name'][$index],
                     'filename' => service_entry_file_name($_FILES[$_GET['key']]['name'][$index]),
-                    'data'     => MAIN_FILE . '/admin/file?_type=image&target=' . $_GET['target'] . '&key=' . $_GET['key'] . '&index=' . ($index + $key) . '&format=' . $_GET['format'],
+                    'data'     => MAIN_FILE . '/admin/file?_type=image&target=' . $_GET['target'] . '&key=' . $_GET['key'] . '&index=' . ($index + $key) . '&format=' . $_GET['format'] . '&size=thumbnail',
                 ];
             }
         }
@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // 内容は一時ファイルに保存し、セッションには名前と場所だけを入れる（差し替える前の一時ファイルは削除する）
-            $file = service_entry_file_upload($_FILES[$_GET['key']]['name'], $_FILES[$_GET['key']]['tmp_name']);
+            $file = service_entry_file_upload($_FILES[$_GET['key']]['name'], $_FILES[$_GET['key']]['tmp_name'], $_GET['format'] === 'image');
             if ($file === false) {
                 error('ファイルを保存できません。', ['token' => token('create')]);
             }
@@ -90,11 +90,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 service_storage_remove($_SESSION['file'][$_GET['target']][$_GET['key']]['temp']);
             }
 
+            if (isset($_SESSION['file'][$_GET['target']][$_GET['key']]['temp_thumbnail']) && service_storage_exist($_SESSION['file'][$_GET['target']][$_GET['key']]['temp_thumbnail'])) {
+                service_storage_remove($_SESSION['file'][$_GET['target']][$_GET['key']]['temp_thumbnail']);
+            }
+
             $_SESSION['file'][$_GET['target']][$_GET['key']] = $file;
 
             $files[] = [
                 'name' => $_FILES[$_GET['key']]['name'],
-                'data' => MAIN_FILE . '/admin/file?_type=image&target=' . $_GET['target'] . '&key=' . $_GET['key'] . '&format=' . $_GET['format'],
+                'data' => MAIN_FILE . '/admin/file?_type=image&target=' . $_GET['target'] . '&key=' . $_GET['key'] . '&format=' . $_GET['format'] . '&size=thumbnail',
             ];
         }
     }

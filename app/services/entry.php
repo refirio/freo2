@@ -2,6 +2,7 @@
 
 import('app/services/log.php');
 import('app/services/storage.php');
+import('app/services/image.php');
 
 /**
  * 公開エントリーの取得
@@ -863,12 +864,15 @@ function service_entry_page_list($query, $parent)
 /**
  * アップロードされたファイルを一時ファイルに保存（セッションには、返した名前と一時ファイルの場所だけを入れる）
  *
+ * 画像としてアップロードされたものは、大きすぎれば設定の大きさに縮小し、サムネイルも一時ファイルに作る（作れなければ、サムネイル無しで保存する）
+ *
  * @param string $name     ファイル名
  * @param string $tmp_name アップロードされたファイルの場所
+ * @param bool   $image    画像としてアップロードされたか
  *
- * @return array|false ['name' => ファイル名, 'temp' => 一時ファイルの場所]、保存できなければ false
+ * @return array|false ['name' => ファイル名, 'temp' => 一時ファイルの場所, 'temp_thumbnail' => サムネイルの一時ファイルの場所（作ったときだけ）]、保存できなければ false
  */
-function service_entry_file_upload($name, $tmp_name)
+function service_entry_file_upload($name, $tmp_name, $image = false)
 {
     // 古い一時ファイルを削除
     service_storage_temp_clean();
@@ -876,14 +880,39 @@ function service_entry_file_upload($name, $tmp_name)
     // ファイル名は利用者の入力なので、一時ファイルの名前には使わない
     $temp = $GLOBALS['config']['file_target']['temp'] . session_id() . '_entry_' . bin2hex(random_bytes(16));
 
+    // 縮小とサムネイルの作成（保存する前の、ローカルのファイルで行う）
+    $thumbnail = null;
+    $extension = $image ? service_image_extension($name) : null;
+    if ($extension !== null) {
+        service_image_shrink($tmp_name, $name);
+
+        $local = tempnam(sys_get_temp_dir(), 'image_');
+        if ($local !== false) {
+            if (service_image_thumbnail($tmp_name, $local, $extension) && service_storage_put($temp . '_thumbnail', file_get_contents($local)) !== false) {
+                $thumbnail = $temp . '_thumbnail';
+            }
+
+            unlink($local);
+        }
+    }
+
     if (service_storage_put($temp, file_get_contents($tmp_name)) === false) {
+        if ($thumbnail !== null) {
+            service_storage_remove($thumbnail);
+        }
+
         return false;
     }
 
-    return [
+    $file = [
         'name' => $name,
         'temp' => $temp,
     ];
+    if ($thumbnail !== null) {
+        $file['temp_thumbnail'] = $thumbnail;
+    }
+
+    return $file;
 }
 
 /**
@@ -929,7 +958,7 @@ function service_entry_file_clear()
 {
     if (isset($_SESSION['file'])) {
         array_walk_recursive($_SESSION['file'], function ($value, $key) {
-            if ($key === 'temp' && service_storage_exist($value)) {
+            if (($key === 'temp' || $key === 'temp_thumbnail') && service_storage_exist($value)) {
                 service_storage_remove($value);
             }
         });
@@ -1046,7 +1075,7 @@ function service_entry_preview($entry, $type, $fields, $categories, $attributes,
         }
     }
 
-    $url = MAIN_FILE . '/admin/file?_type=image';
+    $url = MAIN_FILE . '/admin/file?_type=image&size=thumbnail';
     $id  = empty($entry['id']) ? '' : '&id=' . intval($entry['id']);
 
     // 画像（入力画面で並べた順。同じ名前をアップロードし直したときは、後のものを使う）

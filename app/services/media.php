@@ -1,7 +1,7 @@
 <?php
 
 import('app/services/storage.php');
-import('libs/modules/file.php');
+import('app/services/image.php');
 
 /**
  * メディアの名前が正しいかを確認
@@ -52,88 +52,8 @@ function service_media_thumbnail_key($path)
  */
 function service_media_thumbnail_create($path)
 {
-    // 画像以外は作成しない
-    if (!preg_match('/\.(gif|jpeg|jpg|jpe|png)$/i', $path, $matches)) {
-        return false;
-    }
-    $extension = strtolower($matches[1]);
-
-    // GDが使えない環境では作成しない（GDが有効でも、形式ごとの関数はビルドによって無いことがある）
-    $functions = [
-        'gif'  => ['imagecreatefromgif', 'imagegif'],
-        'jpeg' => ['imagecreatefromjpeg', 'imagejpeg'],
-        'jpg'  => ['imagecreatefromjpeg', 'imagejpeg'],
-        'jpe'  => ['imagecreatefromjpeg', 'imagejpeg'],
-        'png'  => ['imagecreatefrompng', 'imagepng'],
-    ];
-    foreach (array_merge(['imagecreatetruecolor', 'imagecopyresampled'], $functions[$extension]) as $function) {
-        if (!function_exists($function)) {
-            return false;
-        }
-    }
-
-    $key = $GLOBALS['config']['file_target']['media'] . $path;
-    if (!service_storage_exist($key)) {
-        return false;
-    }
-
-    // ローカルの一時ファイルに保存（file_resize() はローカルのファイルを拡張子で判別して扱うため）
-    $temp = tempnam(sys_get_temp_dir(), 'media_');
-    if ($temp === false) {
-        return false;
-    }
-    $original  = $temp . '_original.' . $extension;
-    $thumbnail = $temp . '_thumbnail.' . $extension;
-
-    $result = file_put_contents($original, service_storage_get($key)) !== false;
-
-    // 画像の展開に必要なメモリ（1ピクセルあたり約4バイト）が足りなければ作成しない
-    if ($result) {
-        $size = getimagesize($original);
-        if ($size === false) {
-            $result = false;
-        } else {
-            $limit = ini_get('memory_limit');
-            if ($limit !== false && $limit !== '' && $limit !== '-1') {
-                // 単位（128Mなど）をバイトに換算する（break せずに下の単位まで掛ける）
-                $bytes = (int) $limit;
-                switch (strtoupper(substr($limit, -1))) {
-                    case 'G':
-                        $bytes *= 1024;
-                    case 'M':
-                        $bytes *= 1024;
-                    case 'K':
-                        $bytes *= 1024;
-                }
-                if (memory_get_usage() + $size[0] * $size[1] * 4 + 16 * 1024 * 1024 > $bytes) {
-                    $result = false;
-                }
-            }
-        }
-    }
-
-    // サムネイルを作成して保存
-    if ($result) {
-        $result = file_resize($original, $thumbnail, $GLOBALS['config']['resize_width'], $GLOBALS['config']['resize_height'], $GLOBALS['config']['resize_quality']);
-    }
-    if ($result) {
-        $thumbnail_key = service_media_thumbnail_key($path);
-
-        service_storage_put(dirname($thumbnail_key) . '/');
-
-        $result = service_storage_put($thumbnail_key, file_get_contents($thumbnail)) !== false;
-    }
-
-    // 一時ファイルを削除
-    foreach ([$temp, $original, $thumbnail] as $file) {
-        if (is_file($file)) {
-            unlink($file);
-        }
-    }
-
-    return $result;
+    return service_image_thumbnail_storage($GLOBALS['config']['file_target']['media'] . $path, service_media_thumbnail_key($path));
 }
-
 /**
  * サムネイルを削除
  *
