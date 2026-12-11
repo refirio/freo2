@@ -782,8 +782,6 @@ $inserted_id = intval($entries[0]['id']);
     }
     model('delete_entries', [
         'where' => 'code = ' . db_escape('test_page/deleted'),
-    ], [
-        'file' => false,
     ]);
 
     // 確認
@@ -1348,6 +1346,365 @@ $inserted_id = intval($entries[0]['id']);
     }
 }
 
+// ファイルの保存・削除のテスト用に、保存先をテスト用のディレクトリに変える
+$file_targets = [
+    'entry' => $GLOBALS['config']['file_target']['entry'],
+    'field' => $GLOBALS['config']['file_target']['field'],
+];
+$file_directory = $GLOBALS['config']['file_target']['temp'] . 'test_service_entry/';
+
+directory_rmdir($file_directory);
+
+$GLOBALS['config']['file_target']['entry'] = $file_directory . 'entries/';
+$GLOBALS['config']['file_target']['field'] = $file_directory . 'fields/';
+
+// ファイルのテスト用のフィールドを登録
+model('insert_fields', [
+    'values' => [
+        'type_id' => 1,
+        'code'    => 'test_file_field',
+        'name'    => 'テスト画像',
+        'kind'    => 'image',
+        'sort'    => 2,
+    ],
+]);
+$fields = model('select_fields', [
+    'where' => 'fields.code = ' . db_escape('test_file_field'),
+]);
+$file_field_id = intval($fields[0]['id']);
+
+// 登録と同時のファイルの保存テスト
+{
+    // データ（登録の前なので、フィールドのキーにエントリーIDは入らない）
+    $test_files = [
+        'pictures'                   => [
+            [
+                'name' => 'photo0.jpg',
+                'data' => 'photo0のデータ',
+            ],
+        ],
+        'field__' . $file_field_id => [
+            'name' => 'field0.jpg',
+            'data' => 'field0のデータ',
+        ],
+    ];
+
+    // 登録
+    service_entry_insert([
+        'values' => test_entry_values([
+            'code'  => 'test_file',
+            'title' => 'ファイルのテスト',
+        ]),
+    ], [
+        'files'         => $test_files,
+        'picture_files' => ['photo0.jpg'],
+    ]);
+    $file_id = service_entry_inserted_id(1, 'test_file');
+
+    $file_entry_directory = $GLOBALS['config']['file_target']['entry'] . $file_id . '/';
+    $file_field_directory = $GLOBALS['config']['file_target']['field'] . $file_id . '_' . $file_field_id . '/';
+
+    // 結果（登録したエントリーのIDのディレクトリに保存されること）
+    test_equals('insert entry file pictures', file_get_contents($file_entry_directory . 'photo0.jpg'), 'photo0のデータ');
+    test_equals('insert entry file field', file_get_contents($file_field_directory . 'field0.jpg'), 'field0のデータ');
+
+    $entries = model('select_entries', [
+        'select' => 'pictures',
+        'where'  => 'id = ' . $file_id,
+    ]);
+
+    test_equals('insert entry file pictures (column)', $entries[0]['pictures'], 'photo0.jpg');
+
+    $field_sets = model('select_field_sets', [
+        'where' => 'entry_id = ' . $file_id . ' AND field_id = ' . $file_field_id,
+    ]);
+
+    test_equals('insert entry file field (field_sets)', $field_sets[0]['text'], 'field0.jpg');
+
+    // 片付け（以降のテストは、画像もフィールドも無い状態から始める）
+    test_entry_file_update($file_id, [
+        'field_' . $file_id . '_' . $file_field_id => [
+            'delete' => true,
+        ],
+    ], []);
+}
+
+// 画像の保存テスト
+{
+    // データ（3件アップロードし、2件だけを選んだ状態）
+    $test_files = [
+        'pictures' => [
+            [
+                'name' => 'photo1.jpg',
+                'data' => 'photo1のデータ',
+            ],
+            [
+                'name' => 'photo2.jpg',
+                'data' => 'photo2のデータ',
+            ],
+            [
+                'name' => 'photo3.jpg',
+                'data' => 'photo3のデータ',
+            ],
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg']);
+
+    // 結果（選んだ画像だけが保存されること）
+    test_equals('set file entries pictures', is_file($file_entry_directory . 'photo1.jpg'), true);
+    test_equals('set file entries pictures (data)', file_get_contents($file_entry_directory . 'photo2.jpg'), 'photo2のデータ');
+    test_equals('set file entries pictures (not selected)', is_file($file_entry_directory . 'photo3.jpg'), false);
+
+    // 結果（選んだ画像が改行区切りで記録されること）
+    $entries = model('select_entries', [
+        'select' => 'pictures',
+        'where'  => 'id = ' . $file_id,
+    ]);
+
+    test_equals('set file entries pictures (column)', $entries[0]['pictures'], "photo1.jpg\nphoto2.jpg");
+}
+
+// サムネイルの保存テスト
+{
+    // データ（日本語のファイル名）
+    $test_files = [
+        'thumbnail' => [
+            'name' => 'サムネイル.png',
+            'data' => 'サムネイルのデータ',
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg']);
+
+    // 結果（ファイル名はURLエンコードされること）
+    test_equals('set file entries thumbnail', is_file($file_entry_directory . rawurlencode('サムネイル') . '.png'), true);
+
+    $entries = model('select_entries', [
+        'select' => 'thumbnail',
+        'where'  => 'id = ' . $file_id,
+    ]);
+
+    test_equals('set file entries thumbnail (column)', $entries[0]['thumbnail'], rawurlencode('サムネイル') . '.png');
+
+    // 結果（画像はそのまま残ること）
+    test_equals('set file entries thumbnail (pictures)', is_file($file_entry_directory . 'photo1.jpg'), true);
+}
+
+// 一時ファイルからの保存テスト
+{
+    // データ（アップロードされたファイルは一時ファイルに入っていて、セッションには名前と場所だけがある）
+    directory_mkdir($file_directory . 'temps/');
+    file_put_contents($file_directory . 'temps/upload4', 'photo4のデータ');
+    file_put_contents($file_directory . 'temps/upload4_thumbnail', 'photo4のサムネイル');
+
+    $test_files = [
+        'pictures' => [
+            [
+                'name'           => 'photo4.jpg',
+                'temp'           => $file_directory . 'temps/upload4',
+                'temp_thumbnail' => $file_directory . 'temps/upload4_thumbnail',
+            ],
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg', 'photo4.jpg']);
+
+    // 結果（一時ファイルの内容で保存され、一時ファイルは残ること。消すのは登録の後の service_entry_file_clear()）
+    test_equals('set file entries pictures (temp)', file_get_contents($file_entry_directory . 'photo4.jpg'), 'photo4のデータ');
+    test_equals('set file entries pictures (temp kept)', is_file($file_directory . 'temps/upload4'), true);
+
+    // 結果（サムネイルの一時ファイルは、同じディレクトリの thumbnails の中に複製されること）
+    test_equals('set file entries pictures (thumbnail key)', app_file_thumbnail($file_entry_directory . 'photo4.jpg'), $file_entry_directory . 'thumbnails/photo4.jpg');
+    test_equals('set file entries pictures (thumbnail)', file_get_contents($file_entry_directory . 'thumbnails/photo4.jpg'), 'photo4のサムネイル');
+    test_equals('set file entries pictures (thumbnail kept)', is_file($file_directory . 'temps/upload4_thumbnail'), true);
+
+    // データ（同じ名前の画像を、サムネイル無しでアップロードし直す）
+    file_put_contents($file_directory . 'temps/upload5', 'photo4の新しいデータ');
+
+    $test_files = [
+        'pictures' => [
+            [
+                'name' => 'photo4.jpg',
+                'temp' => $file_directory . 'temps/upload5',
+            ],
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg', 'photo4.jpg']);
+
+    // 結果（前の画像のサムネイルが残らないこと）
+    test_equals('set file entries pictures (replaced)', file_get_contents($file_entry_directory . 'photo4.jpg'), 'photo4の新しいデータ');
+    test_equals('set file entries pictures (stale thumbnail removed)', is_file($file_entry_directory . 'thumbnails/photo4.jpg'), false);
+
+    // データ（次の削除のテストのために、サムネイル付きで保存し直す）
+    $test_files = [
+        'pictures' => [
+            [
+                'name'           => 'photo4.jpg',
+                'temp'           => $file_directory . 'temps/upload4',
+                'temp_thumbnail' => $file_directory . 'temps/upload4_thumbnail',
+            ],
+        ],
+    ];
+
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg', 'photo2.jpg', 'photo4.jpg']);
+}
+
+// 画像の削除テスト
+{
+    // データ（アップロードはせず、選んだ画像から photo2.jpg を外した状態）
+    $test_files = [
+        'thumbnail' => [],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg']);
+
+    // 結果（選ばれなくなった画像が削除されること）
+    test_equals('set file entries pictures (removed)', is_file($file_entry_directory . 'photo2.jpg'), false);
+    test_equals('set file entries pictures (kept)', is_file($file_entry_directory . 'photo1.jpg'), true);
+
+    // 結果（削除された画像のサムネイルも削除されること）
+    test_equals('set file entries pictures (removed photo4)', is_file($file_entry_directory . 'photo4.jpg'), false);
+    test_equals('set file entries pictures (removed thumbnail)', is_file($file_entry_directory . 'thumbnails/photo4.jpg'), false);
+
+    $entries = model('select_entries', [
+        'select' => 'pictures',
+        'where'  => 'id = ' . $file_id,
+    ]);
+
+    test_equals('set file entries pictures (removed column)', $entries[0]['pictures'], 'photo1.jpg');
+}
+
+// サムネイルの削除テスト
+{
+    // データ
+    $test_files = [
+        'thumbnail' => [
+            'delete' => true,
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg']);
+
+    // 結果
+    test_equals('set file entries thumbnail (deleted)', is_file($file_entry_directory . rawurlencode('サムネイル') . '.png'), false);
+
+    $entries = model('select_entries', [
+        'select' => 'thumbnail',
+        'where'  => 'id = ' . $file_id,
+    ]);
+
+    test_equals('set file entries thumbnail (deleted column)', $entries[0]['thumbnail'], null);
+}
+
+// フィールドの画像の保存テスト
+{
+    // データ（編集画面からの送信を想定し、キーは field_<エントリーID>_<フィールドID>）
+    $test_files = [
+        'field_' . $file_id . '_' . $file_field_id => [
+            'name' => '写真.jpg',
+            'data' => '写真のデータ',
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg']);
+
+    // 結果（フィールド用のディレクトリに保存されること）
+    test_equals('set file entries field', is_file($file_field_directory . rawurlencode('写真') . '.jpg'), true);
+
+    // 結果（ファイル名がひも付けとして登録されること）
+    $field_sets = model('select_field_sets', [
+        'where' => 'entry_id = ' . $file_id . ' AND field_id = ' . $file_field_id,
+    ]);
+
+    test_equals('set file entries field (field_sets)', count($field_sets), 1);
+    test_equals('set file entries field (field_sets text)', $field_sets[0]['text'], rawurlencode('写真') . '.jpg');
+}
+
+// フィールドの画像の削除テスト
+{
+    // データ
+    $test_files = [
+        'field_' . $file_id . '_' . $file_field_id => [
+            'delete' => true,
+        ],
+    ];
+
+    // 更新
+    test_entry_file_update($file_id, $test_files, ['photo1.jpg']);
+
+    // 結果（ファイルとひも付けの両方が削除されること）
+    test_equals('set file entries field (deleted)', is_file($file_field_directory . rawurlencode('写真') . '.jpg'), false);
+
+    $field_sets = model('select_field_sets', [
+        'where' => 'entry_id = ' . $file_id . ' AND field_id = ' . $file_field_id,
+    ]);
+
+    test_equals('set file entries field (deleted field_sets)', count($field_sets), 0);
+}
+
+// 削除（ファイルごと）テスト
+{
+    // 削除（既定ではエントリーとフィールドのディレクトリも削除する）
+    service_entry_delete([
+        'where' => [
+            'id = :id',
+            [
+                'id' => $file_id,
+            ],
+        ],
+    ]);
+
+    // 結果
+    test_equals('delete entries (file)', is_dir($file_entry_directory), false);
+    test_equals('delete entries (field file)', is_dir($file_field_directory), false);
+}
+
+// 削除（ファイルを残す）テスト
+{
+    // データ
+    service_entry_insert([
+        'values' => test_entry_values([
+            'code' => 'test_file_keep',
+        ]),
+    ], [
+        'files'         => [
+            'pictures' => [
+                [
+                    'name' => 'keep.jpg',
+                    'data' => 'keepのデータ',
+                ],
+            ],
+        ],
+        'picture_files' => ['keep.jpg'],
+    ]);
+    $keep_id = service_entry_inserted_id(1, 'test_file_keep');
+
+    // 削除（file を false にすると、ファイルは残す）
+    service_entry_delete([
+        'where' => 'id = ' . $keep_id,
+    ], [
+        'file' => false,
+    ]);
+
+    // 結果
+    test_equals('delete entry (file kept)', is_file($GLOBALS['config']['file_target']['entry'] . $keep_id . '/keep.jpg'), true);
+}
+
+// 保存先を元に戻す
+directory_rmdir($file_directory);
+
+$GLOBALS['config']['file_target']['entry'] = $file_targets['entry'];
+$GLOBALS['config']['file_target']['field'] = $file_targets['field'];
+
 // 型を指定した削除のテスト
 {
     // 結果（型のID）
@@ -1435,4 +1792,34 @@ function test_entry_values($values)
         'comment'      => 'closed',
         'sort'         => 1,
     ], $values);
+}
+
+/**
+ * ファイルを指定してエントリーを更新
+ *
+ * 管理画面の entry_post.php と同じように、アップロードしたファイルと、選択された画像のファイル名を渡す
+ *
+ * @param int   $entry_id
+ * @param array $files
+ * @param array $picture_files
+ *
+ * @return void
+ */
+function test_entry_file_update($entry_id, $files, $picture_files)
+{
+    service_entry_update([
+        'set'   => [
+            'title' => 'ファイルのテスト',
+        ],
+        'where' => [
+            'id = :id',
+            [
+                'id' => $entry_id,
+            ],
+        ],
+    ], [
+        'id'            => $entry_id,
+        'files'         => $files,
+        'picture_files' => $picture_files,
+    ]);
 }

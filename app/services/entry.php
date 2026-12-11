@@ -476,6 +476,11 @@ function service_entry_password($entry, $password)
  */
 function service_entry_insert($queries, $options = [])
 {
+    $files         = $options['files']         ?? [];
+    $picture_files = $options['picture_files'] ?? [];
+
+    unset($options['files'], $options['picture_files']);
+
     // 操作ログの記録
     service_log_record(null, 'entries', 'insert');
 
@@ -490,36 +495,17 @@ function service_entry_insert($queries, $options = [])
         error('データを登録できません。');
     }
 
-    return $resource;
-}
+    // ファイルを保存
+    if (!empty($files)) {
+        $id = service_entry_inserted_id($queries['values']['type_id'] ?? null, $queries['values']['code'] ?? null);
+        if ($id === null) {
+            error('登録したデータが見つかりません。');
+        }
 
-/**
- * 登録したエントリーのIDを取得
- *
- * 関連データの登録で db_last_insert_id() が変わるため、型とコードで探す（コードは型ごとに一意）
- *
- * @param int    $type_id
- * @param string $code
- *
- * @return int|null
- */
-function service_entry_inserted_id($type_id, $code)
-{
-    $entries = model('select_entries', [
-        'select' => 'id',
-        'where'  => [
-            'type_id = :type_id AND code = :code',
-            [
-                'type_id' => $type_id,
-                'code'    => $code,
-            ],
-        ],
-    ]);
-    if (empty($entries)) {
-        return null;
+        service_entry_file_set($id, $files, $picture_files);
     }
 
-    return intval($entries[0]['id']);
+    return $resource;
 }
 
 /**
@@ -568,6 +554,15 @@ function service_entry_update($queries, $options = [])
         error('データを編集できません。');
     }
 
+    // ファイルを保存
+    if (!empty($options['files'])) {
+        if (empty($options['id'])) {
+            error('編集データが見つかりません。');
+        }
+
+        service_entry_file_set($options['id'], $options['files'], $options['picture_files']);
+    }
+
     return $resource;
 }
 
@@ -581,6 +576,24 @@ function service_entry_update($queries, $options = [])
  */
 function service_entry_delete($queries, $options = [])
 {
+    $file = $options['file'] ?? true;
+
+    unset($options['file']);
+
+    // 削除するエントリーのIDを取得（論理削除の後は取得できないので、先に取得する）
+    $ids = [];
+    if ($file === true) {
+        $target = db_placeholder($queries);
+
+        $entries = db_select([
+            'select' => 'id',
+            'from'   => DATABASE_PREFIX . 'entries AS entries',
+            'where'  => $target['where'] ?? '',
+            'limit'  => $target['limit'] ?? '',
+        ]);
+        $ids = array_map('intval', array_column($entries, 'id'));
+    }
+
     // 操作ログの記録
     service_log_record(null, 'entries', 'delete');
 
@@ -590,7 +603,39 @@ function service_entry_delete($queries, $options = [])
         error('データを削除できません。');
     }
 
+    // ファイルを削除
+    service_entry_file_delete($ids);
+
     return $resource;
+}
+
+/**
+ * 登録したエントリーのIDを取得
+ *
+ * 関連データの登録で db_last_insert_id() が変わるため、型とコードで探す（コードは型ごとに一意）
+ *
+ * @param int    $type_id
+ * @param string $code
+ *
+ * @return int|null
+ */
+function service_entry_inserted_id($type_id, $code)
+{
+    $entries = model('select_entries', [
+        'select' => 'id',
+        'where'  => [
+            'type_id = :type_id AND code = :code',
+            [
+                'type_id' => $type_id,
+                'code'    => $code,
+            ],
+        ],
+    ]);
+    if (empty($entries)) {
+        return null;
+    }
+
+    return intval($entries[0]['id']);
 }
 
 /**
@@ -918,7 +963,7 @@ function service_entry_file_upload($name, $tmp_name, $image = false)
 /**
  * アップロードされたファイルを保存するときの名前を取得
  *
- * set_file_entries() が保存する名前と同じ（拡張子より前を rawurlencode() する）。画像の一括アップロードでは、この名前を picture_files に入れる
+ * service_entry_file_set() が保存する名前と同じ（拡張子より前を rawurlencode() する）。画像の一括アップロードでは、この名前を picture_files に入れる
  *
  * @param string $name ファイル名
  *
@@ -965,6 +1010,325 @@ function service_entry_file_clear()
     }
 
     unset($_SESSION['file']);
+}
+
+/**
+ * エントリーのファイルを更新
+ *
+ * アップロードされたファイルを保存し、削除を指定されたものと、選ばれなくなった画像を削除する。ひも付け（field_sets・thumbnail・pictures）も合わせて更新する
+ *
+ * @param string $entry_id
+ * @param array  $files         アップロードされたファイル（$_SESSION['file'] の形）
+ * @param array  $picture_files 選ばれている画像の名前（保存するときの名前）
+ *
+ * @return void
+ */
+function service_entry_file_set($entry_id, $files, $picture_files)
+{
+    // フィールドの画像とエントリーのサムネイルを削除
+    foreach (array_keys($files) as $file) {
+        if (preg_match('/^field__(.*)$/', $file, $matches)) {
+            $target = 'field';
+            $field  = $matches[1];
+            $key    = $entry_id . '_' . $matches[1];
+        } elseif (preg_match('/^field_(.*)_(.*)$/', $file, $matches)) {
+            $target = 'field';
+            $field  = $matches[2];
+            $key    = $matches[1] . '_' . $matches[2];
+        } else {
+            $target = 'entry';
+            $field  = null;
+            $key    = intval($entry_id);
+        }
+        if (!empty($files[$file]['delete']) || !empty($files[$file]['name'])) {
+            if ($target === 'field') {
+                // フィールドの画像を削除
+                $field_sets = model('select_field_sets', [
+                    'select' => 'text',
+                    'where'  => [
+                        'field_id = :field_id AND entry_id = :entry_id',
+                        [
+                            'field_id' => $field,
+                            'entry_id' => $entry_id,
+                        ],
+                    ],
+                ]);
+                if (!empty($field_sets)) {
+                    $field_set = $field_sets[0];
+
+                    if (service_storage_exist($GLOBALS['config']['file_target']['field'] . $key . '/' . $field_set['text'])) {
+                        service_entry_file_remove($GLOBALS['config']['file_target']['field'] . $key . '/' . $field_set['text']);
+
+                        $resource = model('delete_field_sets', [
+                            'where' => [
+                                'field_id = :field_id AND entry_id = :entry_id',
+                                [
+                                    'field_id' => $field,
+                                    'entry_id' => $entry_id,
+                                ],
+                            ],
+                        ]);
+                        if (!$resource) {
+                            error('データを削除できません。');
+                        }
+                    }
+                }
+            } else {
+                // エントリーのサムネイルを削除
+                $entries = model('select_entries', [
+                    'select' => 'thumbnail',
+                    'where'  => [
+                        'id = :id',
+                        [
+                            'id' => $entry_id,
+                        ],
+                    ],
+                ]);
+                if (empty($entries)) {
+                    error('編集データが見つかりません。');
+                } else {
+                    $entry = $entries[0];
+                }
+
+                if (service_storage_exist($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $entry['thumbnail'])) {
+                    service_entry_file_remove($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $entry['thumbnail']);
+
+                    $resource = model('update_entries', [
+                        'set'    => [
+                            'modified'  => false,
+                            'thumbnail' => null,
+                        ],
+                        'where'  => [
+                            'id = :id',
+                            [
+                                'id' => $entry_id,
+                            ],
+                        ],
+                    ]);
+                    if (!$resource) {
+                        error('データを編集できません。');
+                    }
+                }
+            }
+        }
+    }
+
+    // エントリーの画像を削除
+    $entries = model('select_entries', [
+        'select' => 'pictures',
+        'where'  => [
+            'id = :id',
+            [
+                'id' => $entry_id,
+            ],
+        ],
+    ]);
+    if (empty($entries)) {
+        error('編集データが見つかりません。');
+    } elseif (!empty($entries[0]['pictures'])) {
+        $pictures = explode("\n", $entries[0]['pictures']);
+
+        foreach ($pictures as $picture) {
+            if (in_array($picture, $picture_files)) {
+                continue;
+            }
+
+            if (service_storage_exist($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $picture)) {
+                service_entry_file_remove($GLOBALS['config']['file_target']['entry'] . intval($entry_id) . '/' . $picture);
+            }
+        }
+    }
+
+    // フィールドの画像とエントリーのサムネイルを保存
+    foreach (array_keys($files) as $file) {
+        if (preg_match('/^field__(.*)$/', $file, $matches)) {
+            $target = 'field';
+            $field  = $matches[1];
+            $key    = $entry_id . '_' . $matches[1];
+        } elseif (preg_match('/^field_(.*)_(.*)$/', $file, $matches)) {
+            $target = 'field';
+            $field  = $matches[2];
+            $key    = $matches[1] . '_' . $matches[2];
+        } else {
+            $target = 'entry';
+            $field  = null;
+            $key    = intval($entry_id);
+        }
+        if (!empty($files[$file][0])) {
+            // エントリーの画像を保存
+            $directory = $GLOBALS['config']['file_target'][$target] . $key . '/';
+            $suffix    = '';
+
+            service_storage_put($directory);
+
+            foreach ($files[$file] as $data) {
+                if (preg_match('/(.*)\.(.*)$/', $data['name'], $matches)) {
+                    $filename = rawurlencode($matches[1]) . $suffix . '.' . $matches[2];
+
+                    if (!in_array($filename, $picture_files)) {
+                        continue;
+                    }
+
+                    if (service_entry_file_put($directory . $filename, $data) === false) {
+                        error('ファイル ' . $filename . ' を保存できません。');
+                    }
+                }
+            }
+        } elseif (empty($files[$file]['delete']) && !empty($files[$file]['name'])) {
+            if (preg_match('/(.*)\.(.*)$/', $files[$file]['name'], $matches)) {
+                // フィールドの画像とエントリーのサムネイルを保存
+                $directory = $GLOBALS['config']['file_target'][$target] . $key . '/';
+                $suffix    = '';
+                $filename  = rawurlencode($matches[1]) . $suffix . '.' . $matches[2];
+
+                service_storage_put($directory);
+
+                if (service_entry_file_put($directory . $filename, $files[$file]) === false) {
+                    error('ファイル ' . $filename . ' を保存できません。');
+                } else {
+                    if ($target === 'field') {
+                        // フィールドの画像を更新
+                        $resource = model('insert_field_sets', [
+                            'values' => [
+                                'field_id' => $field,
+                                'entry_id' => $entry_id,
+                                'text'     => $filename,
+                            ],
+                        ]);
+                        if (!$resource) {
+                            error('データを登録できません。');
+                        }
+                    } else {
+                        // エントリーのサムネイルを更新
+                        $resource = model('update_entries', [
+                            'set'    => [
+                                'modified'  => false,
+                                'thumbnail' => $filename,
+                            ],
+                            'where'  => [
+                                'id = :id',
+                                [
+                                    'id' => $entry_id,
+                                ],
+                            ],
+                        ]);
+                        if (!$resource) {
+                            error('データを編集できません。');
+                        }
+                    }
+                }
+            } else {
+                error('ファイル ' . $files[$file]['name'] . ' の拡張子を取得できません。');
+            }
+        }
+    }
+
+    // エントリーの画像を更新
+    $pictures = null;
+    if (!empty($picture_files)) {
+        $pictures = implode("\n", $picture_files);
+    }
+    $resource = model('update_entries', [
+        'set'    => [
+            'modified' => false,
+            'pictures' => $pictures,
+        ],
+        'where'  => [
+            'id = :id',
+            [
+                'id' => $entry_id,
+            ],
+        ],
+    ]);
+    if (!$resource) {
+        error('データを編集できません。');
+    }
+}
+
+/**
+ * アップロードされたファイルを保存（一時ファイルがあれば複製する。内容を読み込まないので、大きなファイルでもメモリを使わない。一時ファイルは呼び出し側が後で削除する）
+ *
+ * サムネイルは、保存先と同じディレクトリの thumbnails の中に置く（app_file_thumbnail()）
+ *
+ * @param string $key
+ * @param array  $file ['name' => ファイル名, 'temp' => 一時ファイルの場所, 'temp_thumbnail' => サムネイルの一時ファイルの場所（省略可）] または ['name' => ファイル名, 'data' => 内容]
+ *
+ * @return bool
+ */
+function service_entry_file_put($key, $file)
+{
+    if (isset($file['temp'])) {
+        if (!service_storage_exist($file['temp'])) {
+            return false;
+        }
+
+        $result = service_storage_copy($key, $file['temp']);
+    } else {
+        $result = service_storage_put($key, $file['data']);
+    }
+    if ($result === false) {
+        return false;
+    }
+
+    // サムネイルの一時ファイルがあれば、一緒に複製する（無ければ、同じ名前の前のファイルのサムネイルが残らないように削除する）
+    $thumbnail = app_file_thumbnail($key);
+
+    if (isset($file['temp_thumbnail']) && service_storage_exist($file['temp_thumbnail'])) {
+        service_storage_put(dirname($thumbnail) . '/');
+        service_storage_copy($thumbnail, $file['temp_thumbnail']);
+    } elseif (service_storage_exist($thumbnail)) {
+        service_storage_remove($thumbnail);
+    }
+
+    return $result;
+}
+
+/**
+ * 保存したファイルを削除（サムネイルがあれば一緒に削除する）
+ *
+ * @param string $key
+ *
+ * @return bool
+ */
+function service_entry_file_remove($key)
+{
+    $thumbnail = app_file_thumbnail($key);
+
+    if (service_storage_exist($thumbnail)) {
+        service_storage_remove($thumbnail);
+    }
+
+    return service_storage_remove($key);
+}
+
+/**
+ * エントリーのファイルをすべて削除
+ *
+ * エントリーの画像のディレクトリと、画像・ファイルの種類のフィールドのディレクトリを、中のサムネイルごと削除する
+ *
+ * @param array $ids エントリーのID
+ *
+ * @return void
+ */
+function service_entry_file_delete($ids)
+{
+    if (empty($ids)) {
+        return;
+    }
+
+    $fields = model('select_fields', [
+        'select' => 'id',
+        'where'  => 'kind = ' . db_escape('image') . ' OR kind = ' . db_escape('file'),
+    ]);
+    $field_ids = array_column($fields, 'id');
+
+    foreach ($ids as $id) {
+        service_storage_remove($GLOBALS['config']['file_target']['entry'] . intval($id) . '/');
+
+        foreach ($field_ids as $field_id) {
+            service_storage_remove($GLOBALS['config']['file_target']['field'] . intval($id) . '_' . intval($field_id) . '/');
+        }
+    }
 }
 
 /**

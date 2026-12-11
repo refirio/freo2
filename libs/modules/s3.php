@@ -201,6 +201,8 @@ function s3_copy($key, $source)
 /**
  * オブジェクトを削除
  *
+ * キーの末尾が / なら、その下のオブジェクトを、下のディレクトリの中も含めてすべて削除する
+ *
  * @param string $key
  *
  * @return bool
@@ -221,6 +223,13 @@ function s3_remove($key)
             if (!empty($result['Contents'])) {
                 foreach ($result['Contents'] as $content) {
                     s3_remove($content['Key']);
+                }
+            }
+            if (!empty($result['CommonPrefixes'])) {
+                foreach ($result['CommonPrefixes'] as $prefix) {
+                    if ($prefix['Prefix'] !== $key) {
+                        s3_remove($prefix['Prefix']);
+                    }
                 }
             }
         } catch (S3Exception $e) {
