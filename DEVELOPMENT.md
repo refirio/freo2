@@ -631,6 +631,7 @@ types(型) ─< entries(エントリー) ─────────────
   - 内容は保存するときには検証しません(書きかけでも保存できるように)。反映するときに、入力画面の登録と同じく `validate_entries()` を通します。
   - `base` は、下書きの元にしたエントリーの `modified` です。下書きを保存した後にエントリーが更新されたか(`service_draft_select()` の `changed`)を、これで判断します。
   - 反映・破棄した下書きは物理削除します(`deleted` の列はありません)。エントリーを削除したときも一緒に消えます(`delete_entries()` の `'draft'`)。
+  - 差分は `/admin/draft_diff?id=<エントリーID>`(型を問わない1つの画面)で、`service_draft_diff()` が項目ごとに作ります。本文と複数行のフィールドは行ごとに比べ(最長共通部分列。HTMLは段落などの閉じタグの後でも行に分ける)、組になる行は文字ごとの差分を `<del>`・`<ins>` で示します。重くならないよう、比べる組み合わせと文字ごとの差分の量に上限があります(超えたところは、まとめて削除・追加として出す)。
   - 公開側の詳細ページは、`?draft` を付けて開くと下書きを重ねて表示します(`service_draft_preview()`。投稿者以上でログインしているときだけ。公開範囲・公開期間・承認に関係なく取得し、コメントは受け付けない)。
 
 ### ひも付けの保存と絞り込み
@@ -1276,7 +1277,7 @@ function myplugin_dashboard()
 - **エントリーの入力画面に、下書きの保存(→ [6. データモデル](#コンテンツ)の `drafts`)を付けられます。** 本体の `entry_form` と同じく、次の4か所を足します。
   - 入力画面のコントローラー:POSTの `view` が `draft`・`draft_delete` のときに `service_draft_post('<型コード>', $post['entry'], $_POST['view'], !empty($_POST['draft']))` を呼ぶ(保存・破棄して入力画面へリダイレクトする)。登録へ進むときは `$_SESSION['post']['draft'] = !empty($_POST['draft']);` を控える。編集のGETで `?draft` があれば `service_draft_merge()` で下書きを重ね、最後に `$_view['draft'] = service_draft_form($_view['entry'], isset($_GET['draft']) || !empty($_POST['draft']));` を用意する。サービスは `import('app/services/draft.php')` で読み込む
   - 登録処理:編集で `$_SESSION['post']['draft']` があれば、更新した後に `service_draft_delete($id)` を呼ぶ(反映した下書きを消す)
-  - 入力画面のビュー:フォームの前に `import('app/views/admin/entry_draft.php')`(お知らせと読み込み・プレビュー・破棄)、「登録」ボタンの後ろに `import('app/views/admin/entry_draft_button.php')`(「下書」のボタン。`js/admin.js` が `view=draft` を付けて送る)
+  - 入力画面のビュー:フォームの前に `import('app/views/admin/entry_draft.php')`(お知らせと読み込み・差分・プレビュー・破棄)、「登録」ボタンの後ろに `import('app/views/admin/entry_draft_button.php')`(「下書」のボタン。`js/admin.js` が `view=draft` を付けて送る)
   - 公開側の詳細ページ:公開エントリーを取得した後に `service_draft_preview('<型コード>', <コード>)` を呼び、`null` でなければその結果を使う(`?draft` を付けたときのプレビュー)
   - 型の定義(`data`)に `form`(入力画面のURL)が要ります。保存・破棄の後の戻り先に使います。
   - プラグインをアンインストールするときは、`entries` の関連データと一緒に `drafts` の行も消します。

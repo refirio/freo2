@@ -272,6 +272,132 @@ $data_entry = model('normalize_entries', [
     test_equals('draft ids', $ids, [1, 2]);
 }
 
+// 差分の並びテスト
+{
+    // 確認（1つ置き換え）
+    $ops = service_draft_diff_sequence(['a', 'b', 'c'], ['a', 'x', 'c']);
+
+    // 結果
+    test_equals('diff sequence replace', array_column($ops, 'type'), ['same', 'delete', 'insert', 'same']);
+    test_equals('diff sequence replace positions', [$ops[1]['before'], $ops[2]['after'], $ops[3]['before'], $ops[3]['after']], [1, 1, 2, 2]);
+
+    // 確認（追加と削除）
+    test_equals('diff sequence insert', array_column(service_draft_diff_sequence([], ['a']), 'type'), ['insert']);
+    test_equals('diff sequence delete', array_column(service_draft_diff_sequence(['a'], []), 'type'), ['delete']);
+    test_equals('diff sequence same', array_column(service_draft_diff_sequence(['a', 'b'], ['a', 'b']), 'type'), ['same', 'same']);
+
+    // 確認（途中に行を足す。共通部分は残る）
+    $ops = service_draft_diff_sequence(['a', 'b', 'c', 'd'], ['a', 'c', 'x', 'd']);
+    test_equals('diff sequence lcs', array_column($ops, 'type'), ['same', 'delete', 'same', 'insert', 'same']);
+
+    // 確認（組み合わせが上限を超えると、残りを削除して追加したものとする）
+    $ops = service_draft_diff_sequence(['a', 'b', 'c', 'z'], ['a', 'c', 'b', 'z'], 1);
+    test_equals('diff sequence limit', array_column($ops, 'type'), ['same', 'delete', 'delete', 'insert', 'insert', 'same']);
+}
+
+// 行に分けるテスト
+{
+    // 結果
+    test_equals('diff split text', service_draft_diff_split("a\r\nb\rc", false), ['a', 'b', 'c']);
+    test_equals('diff split empty', service_draft_diff_split('', false), []);
+    test_equals('diff split html', service_draft_diff_split('<p>a</p><h2>b</h2><p>c<br>d</p>', true), ['<p>a</p>', '<h2>b</h2>', '<p>c<br>', 'd</p>']);
+    test_equals('diff split html newline', service_draft_diff_split("<p>a</p>\n<p>b</p>", true), ['<p>a</p>', '<p>b</p>']);
+    test_equals('diff split text with tags', service_draft_diff_split('<p>a</p><p>b</p>', false), ['<p>a</p><p>b</p>']);
+}
+
+// 文字ごとの差分テスト
+{
+    // 結果
+    test_equals('diff chars', service_draft_diff_chars('今日は晴れです', '今日は雨です'), ['今日は<del>晴れ</del>です', '今日は<ins>雨</ins>です']);
+    test_equals('diff chars escape', service_draft_diff_chars('<a href="x">', '<a href="y">'), ['&lt;a href=&quot;<del>x</del>&quot;&gt;', '&lt;a href=&quot;<ins>y</ins>&quot;&gt;']);
+    test_equals('diff chars empty', service_draft_diff_chars('', 'abc'), ['', '<ins>abc</ins>']);
+}
+
+// 行ごとの差分テスト（前後2行だけを残す）
+{
+    // データ
+    $before = implode("\n", ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    $after  = implode("\n", ['1', '2', '3', '4', '5x', '6', '7', '8', '9', '10']);
+
+    // 確認
+    $lines = service_draft_diff_lines($before, $after);
+
+    // 結果
+    test_equals('diff lines types', array_column($lines, 'type'), ['skip', 'same', 'same', 'delete', 'insert', 'same', 'same', 'skip']);
+    test_equals('diff lines skip before', $lines[0]['count'], 2);
+    test_equals('diff lines skip after', $lines[7]['count'], 3);
+    test_equals('diff lines numbers', [$lines[3]['before'], $lines[3]['after'], $lines[4]['before'], $lines[4]['after']], [5, null, null, 5]);
+    test_equals('diff lines chars', [$lines[3]['html'], $lines[4]['html']], ['5', '5<ins>x</ins>']);
+
+    // 確認（まとめる行が1行だけなら、まとめずにそのまま出す。端の側）
+    $lines = service_draft_diff_lines(implode("\n", ['1', '2', '3', '4', '5', '6', '7', '8']), implode("\n", ['1', '2', '3', '4', '5x', '6', '7', '8']));
+
+    // 結果
+    test_equals('diff lines single skip edge', array_column($lines, 'type'), ['skip', 'same', 'same', 'delete', 'insert', 'same', 'same', 'same']);
+    test_equals('diff lines single skip edge line', $lines[7]['after'], 8);
+
+    // 確認（2つの変わった行の間が1行だけ空いているとき）
+    $lines = service_draft_diff_lines(implode("\n", ['1', '2', '3', '4', '5', '6', '7', '8']), implode("\n", ['1x', '2', '3', '4', '5', '6', '7x', '8']));
+
+    // 結果
+    test_equals('diff lines single skip between', array_column($lines, 'type'), ['delete', 'insert', 'same', 'same', 'same', 'same', 'same', 'delete', 'insert', 'same']);
+
+    // 確認（間が2行なら、まとめる）
+    $lines = service_draft_diff_lines(implode("\n", ['1', '2', '3', '4', '5', '6', '7', '8']), implode("\n", ['1x', '2', '3', '4', '5', '6', '7', '8x']));
+
+    // 結果
+    test_equals('diff lines double skip between', array_column($lines, 'type'), ['delete', 'insert', 'same', 'same', 'skip', 'same', 'same', 'delete', 'insert']);
+
+    // 確認（2行を1行にする。組にならない行は、行ごと囲む）
+    $lines = service_draft_diff_lines("a\nb\nc", "x\nc");
+
+    // 結果
+    test_equals('diff lines unpaired', array_column($lines, 'html'), ['<del>a</del>', '<del>b</del>', '<ins>x</ins>', 'c']);
+
+    // 確認（文字ごとの差分の上限を超えると、組になる行も行ごと囲む）
+    $lines = service_draft_diff_lines('abc', 'abd', false, 2, 0);
+
+    // 結果
+    test_equals('diff lines budget', array_column($lines, 'html'), ['<del>abc</del>', '<ins>abd</ins>']);
+
+    // 確認（HTMLの段落で分ける）
+    $lines = service_draft_diff_lines('<p>a</p><p>b</p><p>c</p>', '<p>a</p><p>B</p><p>c</p>', true);
+
+    // 結果
+    test_equals('diff lines html', array_column($lines, 'type'), ['same', 'delete', 'insert', 'same']);
+    test_equals('diff lines html escaped', $lines[1]['html'], '&lt;p&gt;<del>b</del>&lt;/p&gt;');
+}
+
+// 項目ごとの差分テスト
+{
+    // データ
+    $entries = model('select_entries', [
+        'where' => 'entries.id = 1',
+    ], [
+        'associate' => true,
+    ]);
+
+    // 確認
+    $diffs = service_draft_diff($entries[0], service_draft_select(1)['data']);
+    $items = array_column($diffs, null, 'name');
+
+    // 結果（画像のフィールドは比べない）
+    test_equals('diff items', array_keys($items), ['日時', 'コード', 'タイトル', '本文形式', '本文', '一行入力', 'カテゴリー', 'タグ', 'コメントの受付']);
+    test_equals('diff items changed', array_keys(array_filter(array_column($diffs, 'changed', 'name'))), ['日時', 'タイトル', '本文', '一行入力', 'カテゴリー', 'タグ', 'コメントの受付']);
+    test_equals('diff item title', [$items['タイトル']['before'], $items['タイトル']['after'], $items['タイトル']['lines']], ['公開中のタイトル', '下書きのタイトル', null]);
+    test_equals('diff item datetime', [$items['日時']['before'], $items['日時']['after']], ['2026-12-01 10:00', '2026-12-02 11:00']);
+    test_equals('diff item category', [$items['カテゴリー']['before'], $items['カテゴリー']['after']], ['ニュース', 'ブログ']);
+    test_equals('diff item tag', [$items['タグ']['before'], $items['タグ']['after']], ['PHP', 'JavaScript']);
+    test_equals('diff item comment', [$items['コメントの受付']['before'], $items['コメントの受付']['after']], ['受け付ける', '受け付けない']);
+    test_equals('diff item text lines', array_column($items['本文']['lines'], 'type'), ['delete', 'insert', 'insert']);
+
+    // 確認（同じ内容なら、どれも変わっていない）
+    $diffs = service_draft_diff($entries[0], service_draft_data($entries[0] + ['type_id' => 1]));
+
+    // 結果
+    test_equals('diff items same', array_filter(array_column($diffs, 'changed', 'name')), []);
+}
+
 // 入力画面の情報テスト
 {
     // 確認

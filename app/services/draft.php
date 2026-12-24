@@ -512,3 +512,392 @@ function service_draft_preview($type, $code)
 
     return [service_entry_format($entry)];
 }
+
+/**
+ * 下書きの差分を作成
+ *
+ * 公開中の内容（エントリー）と、下書きを重ねた内容を、下書きにする項目ごとに比べる。本文と複数行のフィールドは、行ごとの差分も作る
+ *
+ * @param array $entry select_entries() の associate で取得したエントリー
+ * @param array $data  下書きの内容
+ *
+ * @return array 項目ごとの ['name' => 名前, 'changed' => 変わったか, 'before' => 公開中の値, 'after' => 下書きの値, 'lines' => 行ごとの差分（複数行の項目で、変わったときだけ。ほかは null）]
+ */
+function service_draft_diff($entry, $data)
+{
+    $after   = service_draft_merge($entry, $data);
+    $options = $GLOBALS['config']['option']['entry'];
+    $html    = ['html', 'wysiwyg'];
+
+    $items = [];
+
+    // 日時・コード・タイトル・本文形式・本文
+    $items[] = service_draft_diff_item('日時', substr((string)$entry['datetime'], 0, 16), substr((string)$after['datetime'], 0, 16));
+    $items[] = service_draft_diff_item('コード', $entry['code'], $after['code']);
+    $items[] = service_draft_diff_item('タイトル', $entry['title'], $after['title']);
+    $items[] = service_draft_diff_item('本文形式', $options['text_type'][$entry['text_type']] ?? $entry['text_type'], $options['text_type'][$after['text_type']] ?? $after['text_type']);
+    $items[] = service_draft_diff_item('本文', $entry['text'], $after['text'], true, in_array($entry['text_type'], $html, true) || in_array($after['text_type'], $html, true));
+
+    // フィールド（画像・ファイルの種類は下書きに含めないので比べない）
+    $fields = model('select_fields', [
+        'where'    => [
+            'type_id = :type_id AND kind != ' . db_escape('image') . ' AND kind != ' . db_escape('file'),
+            [
+                'type_id' => $entry['type_id'],
+            ],
+        ],
+        'order_by' => 'sort, id',
+    ]);
+    foreach ($fields as $field) {
+        $before_value = (string)($entry['field_sets'][$field['id']] ?? '');
+        $after_value  = (string)($after['field_sets'][$field['id']] ?? '');
+
+        if (in_array($field['kind'], ['textarea', 'html', 'wysiwyg'], true)) {
+            $items[] = service_draft_diff_item($field['name'], $before_value, $after_value, true, in_array($field['kind'], $html, true));
+        } else {
+            // 複数選べる種類は改行区切りなので、読点でつないで出す
+            $items[] = service_draft_diff_item($field['name'], str_replace("\n", '、', $before_value), str_replace("\n", '、', $after_value));
+        }
+    }
+
+    // カテゴリー・タグ（IDで比べ、名前で出す）
+    foreach ([['カテゴリー', 'category_sets', 'category_id', 'category_name'], ['タグ', 'tag_sets', 'tag_id', 'tag_name']] as list($name, $key, $id, $label)) {
+        $before_ids = array_map('intval', array_column((array)$entry[$key], $id));
+        $after_ids  = array_map('intval', array_column((array)$after[$key], $id));
+        sort($before_ids);
+        sort($after_ids);
+
+        $items[] = service_draft_diff_item($name, implode('、', array_column((array)$entry[$key], $label)), implode('、', array_column((array)$after[$key], $label)), false, false, $before_ids !== $after_ids);
+    }
+
+    // コメントの受付
+    $items[] = service_draft_diff_item('コメントの受付', $options['comment'][$entry['comment']] ?? $entry['comment'], $options['comment'][$after['comment']] ?? $after['comment']);
+
+    return $items;
+}
+
+/**
+ * 差分の1項目を作成
+ *
+ * @param string    $name
+ * @param string    $before
+ * @param string    $after
+ * @param bool      $multiline 行ごとの差分を作るか
+ * @param bool      $html      行ごとの差分で、HTMLの段落の区切りでも行に分けるか
+ * @param bool|null $changed   変わったか（null なら値を比べる）
+ *
+ * @return array
+ */
+function service_draft_diff_item($name, $before, $after, $multiline = false, $html = false, $changed = null)
+{
+    $before = str_replace(["\r\n", "\r"], "\n", (string)$before);
+    $after  = str_replace(["\r\n", "\r"], "\n", (string)$after);
+
+    if ($changed === null) {
+        $changed = $before !== $after;
+    }
+
+    return [
+        'name'    => $name,
+        'changed' => $changed,
+        'before'  => $before,
+        'after'   => $after,
+        'lines'   => $multiline && $changed ? service_draft_diff_lines($before, $after, $html) : null,
+    ];
+}
+
+/**
+ * 差分のために、文章を行に分ける
+ *
+ * HTMLは改行の無いことが多い（WYSIWYGエディタは段落の間に改行を入れない）ので、段落などの閉じタグと <br> の後でも区切る
+ *
+ * @param string $text
+ * @param bool   $html
+ *
+ * @return array
+ */
+function service_draft_diff_split($text, $html)
+{
+    $text = str_replace(["\r\n", "\r"], "\n", (string)$text);
+
+    if ($html) {
+        $text = preg_replace('/(<\/(?:p|h[1-6]|li|div|tr|blockquote|ul|ol|table|thead|tbody|figure|figcaption|pre)>|<br\s*\/?>)(?!\n|$)/i', "$1\n", $text);
+    }
+    if ($text === '') {
+        return [];
+    }
+
+    return explode("\n", $text);
+}
+
+/**
+ * 2つの並びの差分を作成
+ *
+ * 最長共通部分列で、同じ・削除・追加の並びを返す（変わった部分は削除が先）。先頭と末尾の一致は先に除き、残りの組み合わせが $limit を超えるときは、残りをすべて削除して追加したものとする（メモリを使いすぎないため）
+ *
+ * @param array $before
+ * @param array $after
+ * @param int   $limit
+ *
+ * @return array ['type' => same・delete・insert, 'before' => $before の位置（insert は null）, 'after' => $after の位置（delete は null）] の配列
+ */
+function service_draft_diff_sequence($before, $after, $limit = 1000000)
+{
+    $before = array_values($before);
+    $after  = array_values($after);
+    $count1 = count($before);
+    $count2 = count($after);
+
+    // 先頭と末尾の一致
+    $start = 0;
+    while ($start < $count1 && $start < $count2 && $before[$start] === $after[$start]) {
+        $start++;
+    }
+    $end = 0;
+    while ($end < $count1 - $start && $end < $count2 - $start && $before[$count1 - 1 - $end] === $after[$count2 - 1 - $end]) {
+        $end++;
+    }
+
+    $results = [];
+    for ($i = 0; $i < $start; $i++) {
+        $results[] = ['type' => 'same', 'before' => $i, 'after' => $i];
+    }
+
+    // 残りの部分
+    $a = array_slice($before, $start, $count1 - $start - $end);
+    $b = array_slice($after, $start, $count2 - $start - $end);
+    $n = count($a);
+    $m = count($b);
+
+    if ($n * $m > $limit) {
+        for ($i = 0; $i < $n; $i++) {
+            $results[] = ['type' => 'delete', 'before' => $start + $i, 'after' => null];
+        }
+        for ($j = 0; $j < $m; $j++) {
+            $results[] = ['type' => 'insert', 'before' => null, 'after' => $start + $j];
+        }
+    } else {
+        // $lengths[$i][$j] は、$a の $i 以降と $b の $j 以降の、最長共通部分列の長さ
+        $lengths = array_fill(0, $n + 1, array_fill(0, $m + 1, 0));
+        for ($i = $n - 1; $i >= 0; $i--) {
+            for ($j = $m - 1; $j >= 0; $j--) {
+                $lengths[$i][$j] = $a[$i] === $b[$j] ? $lengths[$i + 1][$j + 1] + 1 : max($lengths[$i + 1][$j], $lengths[$i][$j + 1]);
+            }
+        }
+
+        $i = 0;
+        $j = 0;
+        while ($i < $n && $j < $m) {
+            if ($a[$i] === $b[$j]) {
+                $results[] = ['type' => 'same', 'before' => $start + $i, 'after' => $start + $j];
+                $i++;
+                $j++;
+            } elseif ($lengths[$i + 1][$j] >= $lengths[$i][$j + 1]) {
+                $results[] = ['type' => 'delete', 'before' => $start + $i, 'after' => null];
+                $i++;
+            } else {
+                $results[] = ['type' => 'insert', 'before' => null, 'after' => $start + $j];
+                $j++;
+            }
+        }
+        for (; $i < $n; $i++) {
+            $results[] = ['type' => 'delete', 'before' => $start + $i, 'after' => null];
+        }
+        for (; $j < $m; $j++) {
+            $results[] = ['type' => 'insert', 'before' => null, 'after' => $start + $j];
+        }
+    }
+
+    for ($k = 0; $k < $end; $k++) {
+        $results[] = ['type' => 'same', 'before' => $count1 - $end + $k, 'after' => $count2 - $end + $k];
+    }
+
+    return $results;
+}
+
+/**
+ * 行ごとの差分を作成
+ *
+ * 変わった部分は、削除した行を先に、追加した行を後に並べ、組になる行（n番目の削除とn番目の追加）は文字ごとの差分を <del>・<ins> で示す。変わっていない行は、変わった行の前後 $context 行だけを残し、ほかは skip にまとめる。
+ * 文字ごとの差分は、組の文字数の積の合計が $budget に収まるところまで作る（変わった行が多いときに重くならないように。超えた組は行ごと囲む）
+ *
+ * @param string $before
+ * @param string $after
+ * @param bool   $html    HTMLの段落の区切りでも行に分けるか
+ * @param int    $context
+ * @param int    $budget
+ *
+ * @return array ['type' => same・delete・insert, 'before' => 公開中の行番号, 'after' => 下書きの行番号, 'html' => 行の内容（エスケープ済み）] か ['type' => skip, 'count' => まとめた行数] の配列
+ */
+function service_draft_diff_lines($before, $after, $html = false, $context = 2, $budget = 2000000)
+{
+    $lines1 = service_draft_diff_split($before, $html);
+    $lines2 = service_draft_diff_split($after, $html);
+    $ops    = service_draft_diff_sequence($lines1, $lines2);
+
+    $rows  = [];
+    $index = 0;
+    $total = count($ops);
+    while ($index < $total) {
+        if ($ops[$index]['type'] === 'same') {
+            $rows[] = [
+                'type'   => 'same',
+                'before' => $ops[$index]['before'] + 1,
+                'after'  => $ops[$index]['after'] + 1,
+                'html'   => t($lines1[$ops[$index]['before']], true),
+            ];
+            $index++;
+
+            continue;
+        }
+
+        // 変わった部分をまとめて取り出す
+        $deletes = [];
+        $inserts = [];
+        while ($index < $total && $ops[$index]['type'] !== 'same') {
+            if ($ops[$index]['type'] === 'delete') {
+                $deletes[] = $ops[$index]['before'];
+            } else {
+                $inserts[] = $ops[$index]['after'];
+            }
+            $index++;
+        }
+
+        $delete_html = [];
+        $insert_html = [];
+        foreach ($deletes as $k => $line) {
+            $cost = isset($inserts[$k]) ? mb_strlen($lines1[$line]) * mb_strlen($lines2[$inserts[$k]]) : null;
+            if ($cost !== null && $cost <= $budget) {
+                $budget -= $cost;
+
+                list($delete_html[$k], $insert_html[$k]) = service_draft_diff_chars($lines1[$line], $lines2[$inserts[$k]]);
+            } else {
+                $delete_html[$k] = '<del>' . t($lines1[$line], true) . '</del>';
+            }
+        }
+        foreach ($inserts as $k => $line) {
+            if (!isset($insert_html[$k])) {
+                $insert_html[$k] = '<ins>' . t($lines2[$line], true) . '</ins>';
+            }
+        }
+
+        foreach ($deletes as $k => $line) {
+            $rows[] = [
+                'type'   => 'delete',
+                'before' => $line + 1,
+                'after'  => null,
+                'html'   => $delete_html[$k],
+            ];
+        }
+        foreach ($inserts as $k => $line) {
+            $rows[] = [
+                'type'   => 'insert',
+                'before' => null,
+                'after'  => $line + 1,
+                'html'   => $insert_html[$k],
+            ];
+        }
+    }
+
+    // 変わった行の前後だけを残す
+    $keeps = [];
+    foreach ($rows as $key => $row) {
+        if ($row['type'] !== 'same') {
+            for ($k = $key - $context; $k <= $key + $context; $k++) {
+                $keeps[$k] = true;
+            }
+        }
+    }
+
+    // 残さない行が続くところは「N行 変更なし」にまとめる（1行だけなら、まとめても短くならないのでそのまま出す）
+    $results = [];
+    $skips   = [];
+    foreach ($rows as $key => $row) {
+        if ($row['type'] === 'same' && !isset($keeps[$key])) {
+            $skips[] = $row;
+
+            continue;
+        }
+        $results = array_merge($results, service_draft_diff_skip($skips));
+        $skips   = [];
+
+        $results[] = $row;
+    }
+    $results = array_merge($results, service_draft_diff_skip($skips));
+
+    return $results;
+}
+
+/**
+ * 行ごとの差分で、変わっていない行をまとめる
+ *
+ * 2行以上なら1つの skip にし、1行だけならその行をそのまま返す
+ *
+ * @param array $rows
+ *
+ * @return array
+ */
+function service_draft_diff_skip($rows)
+{
+    if (count($rows) < 2) {
+        return $rows;
+    }
+
+    return [
+        [
+            'type'  => 'skip',
+            'count' => count($rows),
+        ],
+    ];
+}
+
+/**
+ * 1行の中の、文字ごとの差分を作成
+ *
+ * @param string $before
+ * @param string $after
+ *
+ * @return array [公開中の行（削除した文字を <del> で囲む）, 下書きの行（追加した文字を <ins> で囲む）]。どちらもエスケープ済み
+ */
+function service_draft_diff_chars($before, $after)
+{
+    $chars1 = $before === '' ? [] : mb_str_split($before);
+    $chars2 = $after === '' ? [] : mb_str_split($after);
+
+    $sides = [
+        'before' => ['html' => '', 'type' => null, 'text' => '', 'chars' => $chars1, 'tag' => 'del'],
+        'after'  => ['html' => '', 'type' => null, 'text' => '', 'chars' => $chars2, 'tag' => 'ins'],
+    ];
+
+    // 同じ種類が続く文字をまとめて、囲んでから足す
+    $flush = function (&$side) {
+        if ($side['text'] !== '') {
+            $text = t($side['text'], true);
+
+            $side['html'] .= $side['type'] === 'same' ? $text : '<' . $side['tag'] . '>' . $text . '</' . $side['tag'] . '>';
+        }
+        $side['text'] = '';
+    };
+    $append = function (&$side, $type, $char) use ($flush) {
+        if ($side['type'] !== $type) {
+            $flush($side);
+            $side['type'] = $type;
+        }
+        $side['text'] .= $char;
+    };
+
+    foreach (service_draft_diff_sequence($chars1, $chars2) as $op) {
+        if ($op['type'] === 'same') {
+            $append($sides['before'], 'same', $chars1[$op['before']]);
+            $append($sides['after'], 'same', $chars2[$op['after']]);
+        } elseif ($op['type'] === 'delete') {
+            $append($sides['before'], 'change', $chars1[$op['before']]);
+        } else {
+            $append($sides['after'], 'change', $chars2[$op['after']]);
+        }
+    }
+    $flush($sides['before']);
+    $flush($sides['after']);
+
+    return [$sides['before']['html'], $sides['after']['html']];
+}

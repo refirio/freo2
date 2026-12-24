@@ -31,6 +31,7 @@
                         <?php else : ?>
                         <a href="<?php t(MAIN_FILE . $_view['draft']['form']) ?>?id=<?php t($draft['entry_id']) ?>&amp;draft=1" class="btn btn-primary btn-sm px-3 draft-load">下書きを読み込む</a>
                         <?php endif ?>
+                        <a href="<?php t(MAIN_FILE) ?>/admin/draft_diff?id=<?php t($draft['entry_id']) ?>" class="btn btn-secondary btn-sm px-3 draft-diff">差分を見る</a>
                         <a href="<?php t(MAIN_FILE . $draft['url']) ?>?draft=1" target="_blank" class="btn btn-secondary btn-sm px-3 draft-preview">下書きをプレビュー</a>
                         <button type="submit" class="btn btn-danger btn-sm px-3">下書きを破棄</button>
                     </form>

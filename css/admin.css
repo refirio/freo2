@@ -128,6 +128,40 @@ main .canceled .card-body {
     color: #842029;
 }
 
+/* 下書きの差分 */
+table.draft-diff {
+    font-size: 0.875rem;
+}
+table.draft-diff td.line {
+    width: 3.5rem;
+    color: #6C757D;
+    text-align: right;
+    white-space: nowrap;
+    user-select: none;
+}
+table.draft-diff td.sign {
+    width: 1.5rem;
+    text-align: center;
+    user-select: none;
+}
+table.draft-diff th.label {
+    width: 6rem;
+    white-space: nowrap;
+}
+table.draft-diff td.text {
+    font-family: SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+table.draft-diff del {
+    background-color: #F1AEB5;
+    text-decoration: none;
+}
+table.draft-diff ins {
+    background-color: #A3CFBB;
+    text-decoration: none;
+}
+
 /********* エディタ ***********************************************************/
 
 .ck-editor__editable {
