@@ -511,6 +511,23 @@ $data_entry = model('normalize_entries', [
     test_equals('draft changed', $draft['changed'], true);
 }
 
+// 一覧テスト
+{
+    // 確認
+    $drafts = service_draft_select_all();
+
+    // 結果
+    test_equals('draft list count', count($drafts), 1);
+    test_equals('draft list title', $drafts[0]['title'], '下書きのタイトル');
+    test_equals('draft list entry title', $drafts[0]['entry_title'], '公開中のタイトル');
+    test_equals('draft list type', $drafts[0]['type'], 'エントリー');
+    test_equals('draft list url', $drafts[0]['url'], '/entry/detail/draft-entry');
+    test_equals('draft list form', $drafts[0]['form'], '/admin/entry_form');
+    test_equals('draft list public', $drafts[0]['entry_public'], 'none');
+    test_equals('draft list changed', $drafts[0]['changed'], true);
+    test_array_not_haskey('draft list data', $drafts[0], 'data');
+}
+
 // 削除テスト
 {
     // 削除

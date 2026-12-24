@@ -155,6 +155,13 @@ $GLOBALS['menu_contents'] = [
                 'icon'   => '#symbol-list-ul',
                 'show'   => isset($GLOBALS['authority']) && $GLOBALS['authority']['power'] >= 3 && $GLOBALS['setting']['menu_admin_field'],
             ],
+            'draft' => [
+                'name'   => '下書き管理',
+                'link'   => '/admin/draft',
+                'active' => '/^draft(_|$)/',
+                'icon'   => '#symbol-list-ul',
+                'show'   => $GLOBALS['setting']['menu_admin_draft'],
+            ],
             'page' => [
                 'name'   => 'ページ管理',
                 'link'   => '/admin/page',

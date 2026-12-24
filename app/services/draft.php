@@ -111,6 +111,40 @@ function service_draft_select($entry_id)
 }
 
 /**
+ * 下書きの一覧を取得
+ *
+ * 保存の新しい順。各行に、下書きのタイトル（title）・公開側のURL（url）・保存した後にエントリーが更新されたか（changed）・入力画面のURL（form。データの定義に無い型は null）を足す
+ *
+ * @return array
+ */
+function service_draft_select_all()
+{
+    $drafts = model('select_drafts', [
+        'order_by' => 'drafts.modified DESC, drafts.id DESC',
+    ], [
+        'associate' => true,
+    ]);
+
+    foreach ($drafts as $index => $draft) {
+        $data       = json_decode($draft['data'], true);
+        $definition = app_data_type($draft['type_code']);
+
+        $drafts[$index]['title']   = is_array($data) && isset($data['title']) && $data['title'] !== '' ? $data['title'] : $draft['entry_title'];
+        $drafts[$index]['url']     = service_entry_url([
+            'type_code' => $draft['type_code'],
+            'code'      => $draft['entry_code'],
+        ]);
+        $drafts[$index]['changed'] = $draft['base'] !== $draft['entry_modified'];
+        $drafts[$index]['form']    = $definition['form'] ?? null;
+        $drafts[$index]['type']    = $definition['name'] ?? $draft['type_name'];
+
+        unset($drafts[$index]['data']);
+    }
+
+    return $drafts;
+}
+
+/**
  * 下書きを保存
  *
  * エントリーごとに1件だけ持つ（すでにあれば置き換える）

@@ -336,6 +336,12 @@ $GLOBALS['setting_contents'] = [
             'type'        => 'boolean',
             'required'    => false,
         ],
+        'menu_admin_draft' => [
+            'name'        => '管理ページのメニューに「下書き」を表示',
+            'explanation' => null,
+            'type'        => 'boolean',
+            'required'    => false,
+        ],
         'menu_admin_menu' => [
             'name'        => '管理ページのメニューに「メニュー」を表示',
             'explanation' => null,

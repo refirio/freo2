@@ -26,7 +26,9 @@ function select_drafts($queries, $options = [])
                                . 'entries.code AS entry_code, '
                                . 'entries.title AS entry_title, '
                                . 'entries.modified AS entry_modified, '
+                               . 'entries.public AS entry_public, '
                                . 'types.code AS type_code, '
+                               . 'types.name AS type_name, '
                                . 'users.name AS user_name';
         }
 
