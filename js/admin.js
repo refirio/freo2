@@ -290,6 +290,21 @@ function draftStart(form) {
 $(document).ready(function() {
 
     /*
+     * 下書きの保存（送信前の入力内容検証は通さない。書きかけでも保存できるように）
+     */
+    $('.draft-save').on('click', function() {
+        var form = $(this).closest('form');
+
+        form.find('input[name=view]').val('draft');
+
+        form.submit();
+
+        form.find('input[name=view]').val('');
+
+        return false;
+    });
+
+    /*
      * ファイルアップロード
      */
     if ($('.upload').length > 0) {

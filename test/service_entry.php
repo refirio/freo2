@@ -19,6 +19,7 @@ model('attributes.php');
 model('attribute_sets.php');
 model('tags.php');
 model('tag_sets.php');
+model('drafts.php');
 model('logs.php');
 model('types.php');
 service('entry.php');

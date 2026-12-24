@@ -1,6 +1,7 @@
 <?php
 
 import('app/services/entry.php');
+import('app/services/draft.php');
 
 // フォワードを確認
 if (forward() === null) {
@@ -111,6 +112,11 @@ if (empty($_SESSION['post']['entry']['id'])) {
     }
 
     $id = $_SESSION['post']['entry']['id'];
+
+    // 下書きを読み込んで登録したときは、反映した下書きを削除
+    if (!empty($_SESSION['post']['draft'])) {
+        service_draft_delete($id);
+    }
 }
 
 // トランザクションを終了

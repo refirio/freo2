@@ -19,6 +19,7 @@ model('attributes.php');
 model('attribute_sets.php');
 model('tags.php');
 model('tag_sets.php');
+model('drafts.php');
 
 // 既存データ削除
 db_query('TRUNCATE TABLE ' . DATABASE_PREFIX . 'entries;');

@@ -254,6 +254,7 @@ function delete_entries($queries, $options = [])
         'category'   => $options['category']   ?? true,
         'attribute'  => $options['attribute']  ?? true,
         'tag'        => $options['tag']        ?? true,
+        'draft'      => $options['draft']      ?? true,
     ];
 
     // 削除するデータのIDを取得
@@ -328,6 +329,16 @@ function delete_entries($queries, $options = [])
     if ($options['tag'] === true && !empty($ids)) {
         // 関連するタグを削除
         $resource = model('delete_tag_sets', [
+            'where' => 'entry_id IN(' . implode(',', array_map('db_escape', $ids)) . ')',
+        ]);
+        if (!$resource) {
+            return $resource;
+        }
+    }
+
+    if ($options['draft'] === true && !empty($ids)) {
+        // 関連する下書きを削除
+        $resource = model('delete_drafts', [
             'where' => 'entry_id IN(' . implode(',', array_map('db_escape', $ids)) . ')',
         ]);
         if (!$resource) {

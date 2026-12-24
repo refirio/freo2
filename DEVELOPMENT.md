@@ -411,7 +411,7 @@ $categories = model('select_categories', [
 - **削除は論理削除です。** `deleted` 列に日時が入り、`select_*` は削除済みの行を返しません。重複チェックでぶつからないよう、`code` などの先頭には `DELETED <日時> ` が付きます。物理削除したいときは `['softdelete' => false]` を渡します。
   - 接頭辞が付くのは**重複を確認する列だけ**です(`code`、ユーザーは `username` と `email`)。そのため、**削除したものと同じコードやメールアドレスで登録し直せます。**
   - **元に戻す仕組みはありません。** `deleted` を空に戻す処理は本体にないので、論理削除は「一覧から隠して記録を残す」ためのものと考えてください。
-  - ひも付け(`category_sets` など)は、**既定で一緒に物理削除**されます。消すかどうかは、ひも付けのテーブル名から `_sets` を取った名前のオプションで指定します(`entries` なら `'field'`・`'category'`・`'attribute'`・`'tag'`、`categories` なら `'category'`、`tags` なら `'tag'`)。残したいときだけ `false` を渡します(`['category' => false]`)。
+  - ひも付け(`category_sets` など)は、**既定で一緒に物理削除**されます。消すかどうかは、ひも付けのテーブル名から `_sets` を取った名前のオプションで指定します(`entries` なら `'field'`・`'category'`・`'attribute'`・`'tag'`・`'draft'`(下書き)、`categories` なら `'category'`、`tags` なら `'tag'`)。残したいときだけ `false` を渡します(`['category' => false]`)。
   - 自分で `delete_<テーブル>()` を書いて関連データも消すときは、同じ形のオプション(既定 `true`)にし、**削除する行が無いときは関連データの削除を飛ばします**(`if ($options['category'] === true && !empty($ids))`)。IDが空のまま `IN()` を組み立てると、SQLの構文エラーになります。
 - `app/models/` にファイルを置くと、`select_`/`insert_`/`update_`/`delete_`/`normalize_`/`validate_` のうち**定義していないものは、ファイル名をテーブル名とみなして自動で作られます。**
 
@@ -586,7 +586,8 @@ types(型) ─< entries(エントリー) ─────────────
    │            ├─< category_sets >─ categories(カテゴリー) ─ types
    │            ├─< field_sets ────  fields(フィールド) ────── types
    │            ├─< tag_sets >────── tags(タグ。型を問わない)
-   │            └─< comments(コメント)
+   │            ├─< comments(コメント)
+   │            └── drafts(下書き。エントリーごとに1件まで)
    │
    └ 型ごとに、カテゴリーとフィールドを持つ
 ```
@@ -625,6 +626,12 @@ types(型) ─< entries(エントリー) ─────────────
   - 保存のときのひも付けの扱い(渡したときだけ置き換える)と、絞り込みの書き方(`EXISTS`)は、カテゴリーなどと同じです(→ [ひも付けの保存と絞り込み](#ひも付けの保存と絞り込み))。複数のタグを指定すると、**どれか1つが付いているもの**(OR)を探します。
   - 公開側のリンク先は、カテゴリーと同じく `service_entry_set_urls()` が入れます(→ 上の `categories`)。
   - 管理画面のメニューの「タグ管理」は、設定「メニュー設定」の `menu_admin_tag` で表示します(**初期値は表示しない**)。投稿者も使えます。
+- **`drafts`(下書き):** 登録済みのエントリーの、公開中の内容とは別の内容です(管理画面の入力画面の「下書」ボタンで保存する)。**エントリーごとに1件**(`entry_id` は一意)で、内容は `data` にJSONで持ちます。処理は [app/services/draft.php](app/services/draft.php) です。
+  - **下書きにする項目は `service_draft_keys()` の9つだけ**(日時・コード・タイトル・本文・本文形式・コメントの受付・フィールド・カテゴリー・タグ)。**公開範囲・公開期間・パスワード・属性は、意図しない公開を避けるため含めません**(下書きを反映しても、見られる人は変わらない)。画像・ファイル(エントリーの画像とサムネイル、画像・ファイルの種類のフィールド)も含めません。
+  - 内容は保存するときには検証しません(書きかけでも保存できるように)。反映するときに、入力画面の登録と同じく `validate_entries()` を通します。
+  - `base` は、下書きの元にしたエントリーの `modified` です。下書きを保存した後にエントリーが更新されたか(`service_draft_select()` の `changed`)を、これで判断します。
+  - 反映・破棄した下書きは物理削除します(`deleted` の列はありません)。エントリーを削除したときも一緒に消えます(`delete_entries()` の `'draft'`)。
+  - 公開側の詳細ページは、`?draft` を付けて開くと下書きを重ねて表示します(`service_draft_preview()`。投稿者以上でログインしているときだけ。公開範囲・公開期間・承認に関係なく取得し、コメントは受け付けない)。
 
 ### ひも付けの保存と絞り込み
 
@@ -1266,6 +1273,13 @@ function myplugin_dashboard()
   - **登録が完了したと判断するのは、送信した後に `?ok=post` の付いた画面を開いたときです。** 登録処理の最後は、本体と同じく `redirect('/admin/<入力フォーム>?id=<ID>&ok=post')` にします(→ [5.5](#55-コントローラー-登録編集の定型))。入力フォームに戻っても、送信した一時保存を先に消してから復元を確かめるので、復元の確認は出ません。
   - `data-draft-modified` は、保存されている内容が一時保存より新しいか(ほかの人が更新したか)を判断するのに使います。
   - 明示的にログアウトすると、そのユーザーの一時保存は削除されます(ログイン画面で `$_view['script']` を通してスクリプトを出すので、テーマで `auth/footer.php` を差し替えるときはこの出力を残します)。
+- **エントリーの入力画面に、下書きの保存(→ [6. データモデル](#コンテンツ)の `drafts`)を付けられます。** 本体の `entry_form` と同じく、次の4か所を足します。
+  - 入力画面のコントローラー:POSTの `view` が `draft`・`draft_delete` のときに `service_draft_post('<型コード>', $post['entry'], $_POST['view'], !empty($_POST['draft']))` を呼ぶ(保存・破棄して入力画面へリダイレクトする)。登録へ進むときは `$_SESSION['post']['draft'] = !empty($_POST['draft']);` を控える。編集のGETで `?draft` があれば `service_draft_merge()` で下書きを重ね、最後に `$_view['draft'] = service_draft_form($_view['entry'], isset($_GET['draft']) || !empty($_POST['draft']));` を用意する。サービスは `import('app/services/draft.php')` で読み込む
+  - 登録処理:編集で `$_SESSION['post']['draft']` があれば、更新した後に `service_draft_delete($id)` を呼ぶ(反映した下書きを消す)
+  - 入力画面のビュー:フォームの前に `import('app/views/admin/entry_draft.php')`(お知らせと読み込み・プレビュー・破棄)、「登録」ボタンの後ろに `import('app/views/admin/entry_draft_button.php')`(「下書」のボタン。`js/admin.js` が `view=draft` を付けて送る)
+  - 公開側の詳細ページ:公開エントリーを取得した後に `service_draft_preview('<型コード>', <コード>)` を呼び、`null` でなければその結果を使う(`?draft` を付けたときのプレビュー)
+  - 型の定義(`data`)に `form`(入力画面のURL)が要ります。保存・破棄の後の戻り先に使います。
+  - プラグインをアンインストールするときは、`entries` の関連データと一緒に `drafts` の行も消します。
 - **エントリーの入力画面で画像・ファイルをアップロードさせるなら、本体の `entry_form` と同じく `/admin/file_upload` を使います。** アップロードされたファイルは一時ファイル(`files/temps/`)に保存され、セッション(`$_SESSION['file']`)には名前と一時ファイルの場所だけが入ります(内容をセッションに入れると、大きなファイルで画面が開けなくなるため)。
   - 入力画面を新しく開いたときと、登録が終わったときは、`unset($_SESSION['file'])` ではなく **`service_entry_file_clear()`**([app/services/entry.php](app/services/entry.php))を呼びます。一時ファイルも一緒に消えます。
   - 登録は、本体と同じく `$_SESSION['file']` を `service_entry_insert()`/`update()` の `files` に渡します(保存先へは一時ファイルを複製します)。

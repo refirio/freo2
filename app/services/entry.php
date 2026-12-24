@@ -77,15 +77,7 @@ function service_entry_select_published($type, $queries, $options = [])
                     $entry['field_sets'] = [];
                 }
             } else {
-                if ($entry['text_type'] === 'none') {
-                    $entry['text'] = null;
-                } elseif ($entry['text_type'] === 'textarea') {
-                    $entry['text'] = '<p>' . h($entry['text'], true) . '</p>';
-                }
-
-                if (!empty($entry['pictures'])) {
-                    $entry['pictures'] = explode("\n", $entry['pictures']);
-                }
+                $entry = service_entry_format($entry);
             }
         }
         $temps[] = $entry;
@@ -93,6 +85,30 @@ function service_entry_select_published($type, $queries, $options = [])
     $entries = $temps;
 
     return $entries;
+}
+
+/**
+ * 公開側で表示する形に整える
+ *
+ * 本文を本文形式に合わせて出力する形にし、画像（改行区切り）を配列にする
+ *
+ * @param array $entry
+ *
+ * @return array
+ */
+function service_entry_format($entry)
+{
+    if ($entry['text_type'] === 'none') {
+        $entry['text'] = null;
+    } elseif ($entry['text_type'] === 'textarea') {
+        $entry['text'] = '<p>' . h($entry['text'], true) . '</p>';
+    }
+
+    if (!empty($entry['pictures'])) {
+        $entry['pictures'] = explode("\n", $entry['pictures']);
+    }
+
+    return $entry;
 }
 
 /**

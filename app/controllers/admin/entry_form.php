@@ -2,6 +2,7 @@
 
 import('app/services/entry.php');
 import('app/services/category.php');
+import('app/services/draft.php');
 import('libs/modules/file.php');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -41,6 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['view']) && $_POST['view'] === 'preview') {
         // プレビュー
         $_view['entry'] = $post['entry'];
+    } elseif (isset($_POST['view']) && ($_POST['view'] === 'draft' || $_POST['view'] === 'draft_delete')) {
+        // 下書きを保存・破棄
+        service_draft_post('entry', $post['entry'], $_POST['view'], !empty($_POST['draft']));
     } else {
         // 入力データを検証＆登録
         $warnings = model('validate_entries', $post['entry']);
@@ -53,6 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             if (empty($warnings)) {
                 $_SESSION['post']['entry'] = $post['entry'];
+                $_SESSION['post']['draft'] = !empty($_POST['draft']);
 
                 // フォワード
                 forward('/admin/entry_post');
@@ -85,6 +90,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             warning('編集データが見つかりません。');
         } else {
             $_view['entry'] = $entries[0];
+
+            // 下書きを読み込む
+            if (isset($_GET['draft'])) {
+                $draft = service_draft_select($_view['entry']['id']);
+                if ($draft !== null) {
+                    $_view['entry'] = service_draft_merge($_view['entry'], $draft['data']);
+                }
+            }
         }
     }
 
@@ -172,6 +185,9 @@ $_view['tags']    = model('select_tags', [
     'order_by' => 'tags.sort, tags.id',
 ]);
 $_view['tag_ids'] = service_entry_set_ids($_view['entry']['tag_sets'] ?? [], 'tag_id');
+
+// 下書きを取得
+$_view['draft'] = service_draft_form($_view['entry'], isset($_GET['draft']) || !empty($_POST['draft']));
 
 if (isset($_POST['view']) && $_POST['view'] === 'preview') {
     // 確認画面に表示する内容を作成
