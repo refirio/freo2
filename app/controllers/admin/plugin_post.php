@@ -37,6 +37,9 @@ if (is_dir($setup_dir) && ($dh = opendir($setup_dir))) {
         }
     }
     closedir($dh);
+
+    // バージョンの古い順に実行する（ディレクトリから読み込む順番は決まっていないため）
+    uksort($upgrades, 'version_compare');
 }
 
 // トランザクションを開始
