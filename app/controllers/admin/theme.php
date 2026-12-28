@@ -42,6 +42,9 @@ if ($dh = opendir(MAIN_PATH . $GLOBALS['config']['theme_path'])) {
 
         $_view['themes'][] = $theme;
     }
+
+    // コード順に並べる（ディレクトリから読み込む順番は決まっていないため）
+    array_multisort(array_column($_view['themes'], 'code'), SORT_STRING, $_view['themes']);
 } else {
     if (LOGGING_MESSAGE) {
         logging('message', 'Opendir error: ' . $GLOBALS['config']['theme_path']);

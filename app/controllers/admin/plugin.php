@@ -42,6 +42,9 @@ if ($dh = opendir(MAIN_PATH . $GLOBALS['config']['plugin_path'])) {
 
         $_view['plugins'][] = $plugin;
     }
+
+    // コード順に並べる（ディレクトリから読み込む順番は決まっていないため）
+    array_multisort(array_column($_view['plugins'], 'code'), SORT_STRING, $_view['plugins']);
 } else {
     if (LOGGING_MESSAGE) {
         logging('message', 'Opendir error: ' . $GLOBALS['config']['plugin_path']);
