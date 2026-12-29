@@ -31,6 +31,87 @@ function service_media_name_valid($name, $directory = false)
 }
 
 /**
+ * メディアのディレクトリの指定が正しいかを確認
+ *
+ * 空は、一番上の階層として許可する
+ *
+ * @param string $directory
+ *
+ * @return bool
+ */
+function service_media_directory_valid($directory)
+{
+    if ($directory === '') {
+        return true;
+    }
+    if (!is_string($directory)) {
+        return false;
+    }
+
+    foreach (explode('/', $directory) as $name) {
+        if (!service_media_name_valid($name)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * メディアがあるかを確認
+ *
+ * ファイルとディレクトリのどちらでも、同じ名前があれば true を返す
+ *
+ * @param string $directory
+ * @param string $name
+ *
+ * @return bool
+ */
+function service_media_exist($directory, $name)
+{
+    $key = $GLOBALS['config']['file_target']['media'] . ($directory === '' ? '' : $directory . '/');
+
+    if ($GLOBALS['config']['storage_type'] === 'file') {
+        return file_exists($key . $name);
+    }
+
+    return in_array($name, array_column(service_storage_list($key), 'name'), true);
+}
+
+/**
+ * ディレクトリの名前を変更
+ *
+ * 中のファイルとサムネイルも一緒に移動する
+ *
+ * @param string $directory
+ * @param string $name
+ * @param string $rename
+ *
+ * @return bool
+ */
+function service_media_directory_rename($directory, $name, $rename)
+{
+    $path   = ($directory === '' ? '' : $directory . '/') . $rename . '/';
+    $source = ($directory === '' ? '' : $directory . '/') . $name . '/';
+
+    if (!service_storage_rename($GLOBALS['config']['file_target']['media'] . $path, $GLOBALS['config']['file_target']['media'] . $source)) {
+        return false;
+    }
+
+    // サムネイルを移動（変更後の名前で残っている古いサムネイルは削除する）
+    $thumbnail        = service_media_thumbnail_key($path);
+    $thumbnail_source = service_media_thumbnail_key($source);
+
+    service_storage_remove($thumbnail);
+
+    if ($GLOBALS['config']['storage_type'] !== 'file' || is_dir($thumbnail_source)) {
+        service_storage_rename($thumbnail, $thumbnail_source);
+    }
+
+    return true;
+}
+
+/**
  * サムネイルのキーを取得
  *
  * @param string $path

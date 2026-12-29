@@ -68,6 +68,7 @@
                     <input type="hidden" name="_token" value="<?php t($_view['token']) ?>" class="token">
                     <input type="hidden" name="directory" value="<?php t($_GET['directory']) ?>">
                     <input type="hidden" name="name" value="<?php t($_GET['name']) ?>">
+                    <input type="hidden" name="type" value="<?php t($_GET['type']) ?>">
                     <div class="card shadow-sm mb-3">
                         <div class="card-header">
                             登録

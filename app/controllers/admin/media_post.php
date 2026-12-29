@@ -16,7 +16,12 @@ if (empty($_SESSION['post'])) {
 
 $directory = $_SESSION['post']['media']['directory'];
 
-if (isset($_SESSION['post']['media']['name']) && isset($_SESSION['post']['media']['rename'])) {
+if (isset($_SESSION['post']['media']['type']) && $_SESSION['post']['media']['type'] === 'directory') {
+    // ディレクトリの名前を変更（同じ名前なら何もしない）
+    if ($_SESSION['post']['media']['name'] !== $_SESSION['post']['media']['rename'] && !service_media_directory_rename($directory, $_SESSION['post']['media']['name'], $_SESSION['post']['media']['rename'])) {
+        error('ディレクトリの名前を変更できません。');
+    }
+} elseif (isset($_SESSION['post']['media']['name']) && isset($_SESSION['post']['media']['rename'])) {
     // ファイルの名前を変更
     service_storage_rename($GLOBALS['config']['file_target']['media'] . ($directory ? $directory . '/' : '') . $_SESSION['post']['media']['rename'], $GLOBALS['config']['file_target']['media'] . ($directory ? $directory . '/' : '') . $_SESSION['post']['media']['name']);
 

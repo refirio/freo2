@@ -14,11 +14,11 @@ if (empty($_SERVER['HTTP_REFERER']) || !preg_match('/^' . preg_quote($GLOBALS['c
 }
 
 // 入力データを検証
-if (!isset($_GET['directory']) || !preg_match('/^[\w\-\/]+$/', $_GET['directory'])) {
-    $_GET['directory'] = '';
-}
-if (!isset($_POST['directory']) || !preg_match('/^[\w\-\/]+$/', $_POST['directory'])) {
-    $_POST['directory'] = '';
+$_GET['directory']  = $_GET['directory']  ?? '';
+$_POST['directory'] = $_POST['directory'] ?? '';
+if (!service_media_directory_valid($_GET['directory']) || !service_media_directory_valid($_POST['directory'])) {
+    // 空（一番上の階層）に置き換えると、別の場所にある同じ名前のファイルを削除してしまうため、止める
+    error('ディレクトリの指定が不正です。');
 }
 if (!isset($_POST['name']) || !service_media_name_valid($_POST['name'], true)) {
     $_POST['name'] = '';

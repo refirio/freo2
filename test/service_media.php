@@ -117,6 +117,64 @@ foreach ([
     test_equals('valid media name (current)', $current, false);
 }
 
+// ディレクトリの指定の確認テスト
+{
+    // 結果（空は一番上の階層。登録で使えるドットも許可されること）
+    foreach (['', 'images', 'v1.0', 'my-dir/v1.0/sub_1'] as $value) {
+        test_equals('valid media directory (' . $value . ')', service_media_directory_valid($value), true);
+    }
+
+    // 結果（相対指定・連続や前後のスラッシュ・日本語・配列は許可されないこと）
+    foreach (['..', '../images', 'images/../..', './images', 'images//sub', '/images', 'images/', '画像', ['images']] as $value) {
+        test_equals('valid media directory (invalid: ' . json_encode($value) . ')', service_media_directory_valid($value), false);
+    }
+}
+
+// ディレクトリの名前の変更テスト
+{
+    // データ（中身は見ないので、文字だけのファイルでよい）
+    foreach (['old/a.txt', 'old/sub/b.txt', 'other/c.txt'] as $file) {
+        directory_mkdir(dirname($media_directory . $file) . '/');
+        directory_mkdir(dirname($thumbnail_directory . $file) . '/');
+        file_put_contents($media_directory . $file, $file);
+        file_put_contents($thumbnail_directory . $file, $file);
+    }
+    directory_mkdir($thumbnail_directory . 'new-1/');
+    file_put_contents($thumbnail_directory . 'new-1/stale.txt', '');
+
+    // 確認
+    test_equals('media exist', service_media_exist($directory, 'old'), true);
+    test_equals('media exist (none)', service_media_exist($directory, 'new-1'), false);
+    test_equals('media exist (nested)', service_media_exist($directory . '/old', 'sub'), true);
+
+    // 変更
+    $result = service_media_directory_rename($directory, 'old', 'new-1');
+
+    // 結果（下のディレクトリの中も含めて移動し、元のディレクトリは無くなること）
+    test_equals('rename directory', $result, true);
+    test_equals('rename directory source', is_dir($media_directory . 'old'), false);
+    test_equals('rename directory file', file_get_contents($media_directory . 'new-1/a.txt'), 'old/a.txt');
+    test_equals('rename directory file (nested)', file_get_contents($media_directory . 'new-1/sub/b.txt'), 'old/sub/b.txt');
+
+    // 結果（サムネイルも移動し、変更後の名前で残っていた古いサムネイルは消えること）
+    test_equals('rename directory thumbnail', is_file($thumbnail_directory . 'new-1/sub/b.txt'), true);
+    test_equals('rename directory thumbnail source', is_dir($thumbnail_directory . 'old'), false);
+    test_equals('rename directory thumbnail (stale)', is_file($thumbnail_directory . 'new-1/stale.txt'), false);
+
+    // 結果（ほかのディレクトリは変わらないこと）
+    test_equals('rename directory (other)', is_file($media_directory . 'other/c.txt'), true);
+
+    // 結果（サムネイルの無いディレクトリも変更できること）
+    directory_rmdir($thumbnail_directory . 'other/');
+
+    test_equals('rename directory (no thumbnail)', service_media_directory_rename($directory, 'other', 'other2'), true);
+    test_equals('rename directory file (no thumbnail)', is_file($media_directory . 'other2/c.txt'), true);
+
+    directory_rmdir($media_directory . 'new-1/');
+    directory_rmdir($media_directory . 'other2/');
+    directory_rmdir($thumbnail_directory);
+}
+
 // 名前の確認（空・配列）テスト
 {
     // 確認

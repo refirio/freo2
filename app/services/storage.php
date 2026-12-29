@@ -106,6 +106,8 @@ function service_storage_copy($key, $source)
 /**
  * オブジェクトを移動
  *
+ * キーの末尾が / なら、ディレクトリを中身ごと移動する（移動先に同じ名前が無いことは、呼び出し側で確認する）
+ *
  * @param string $key
  * @param string $source
  *
@@ -115,14 +117,14 @@ function service_storage_rename($key, $source)
 {
     $result = false;
     if ($GLOBALS['config']['storage_type'] === 's3') {
-        $result = s3_copy($key, $source);
-        $result = s3_remove($source);
-    } elseif ($GLOBALS['config']['storage_type'] === 'file') {
         if (preg_match('/\/$/', $key)) {
-            // do nothing.
+            $result = s3_move($key, $source);
         } else {
-            $result = rename($source, $key);
+            $result = s3_copy($key, $source);
+            $result = s3_remove($source);
         }
+    } elseif ($GLOBALS['config']['storage_type'] === 'file') {
+        $result = rename(rtrim($source, '/'), rtrim($key, '/'));
     }
 
     return $result;
@@ -295,7 +297,7 @@ function service_storage_list($key)
 
         if (!empty($list['CommonPrefixes'])) {
             foreach ($list['CommonPrefixes'] as $prefix) {
-                if (preg_match('/^' . preg_quote($key, '/') . '(\w+)\//', $prefix['Prefix'], $matches)) {
+                if (preg_match('/^' . preg_quote($key, '/') . '([^\/]+)\//', $prefix['Prefix'], $matches)) {
                     $name = $matches[1];
                 } else {
                     $name = $prefix['Prefix'];

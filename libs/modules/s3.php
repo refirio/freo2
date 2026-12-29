@@ -199,6 +199,57 @@ function s3_copy($key, $source)
 }
 
 /**
+ * ディレクトリを移動
+ *
+ * キーの末尾は / にする。途中で失敗しても元のオブジェクトが残るよう、すべて複製してから元を削除する
+ *
+ * @param string $key
+ * @param string $source
+ *
+ * @return bool
+ */
+function s3_move($key, $source)
+{
+    list($client, $setting) = s3_init();
+
+    try {
+        // 下のディレクトリの中も含めて取得（1000件を超えるときは、分けて取得する）
+        $names = [];
+        foreach ($client->getPaginator('ListObjects', [
+            'Bucket' => $setting['bucket'],
+            'Prefix' => $source,
+        ]) as $result) {
+            foreach ($result['Contents'] ?? [] as $content) {
+                $names[] = substr($content['Key'], strlen($source));
+            }
+        }
+        if (empty($names)) {
+            return false;
+        }
+
+        foreach ($names as $name) {
+            $client->copyObject([
+                'Bucket'     => $setting['bucket'],
+                'Key'        => $key . $name,
+                'CopySource' => $setting['bucket'] . '/' . implode('/', array_map('rawurlencode', explode('/', $source . $name))),
+            ]);
+        }
+        foreach ($names as $name) {
+            $client->deleteObject([
+                'Bucket' => $setting['bucket'],
+                'Key'    => $source . $name,
+            ]);
+        }
+    } catch (S3Exception $e) {
+        error('S3Exception: ' . $e->getMessage());
+    } catch (Exception $e) {
+        error('Exception: ' . $e->getMessage());
+    }
+
+    return true;
+}
+
+/**
  * オブジェクトを削除
  *
  * キーの末尾が / なら、その下のオブジェクトを、下のディレクトリの中も含めてすべて削除する

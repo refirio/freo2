@@ -1,5 +1,8 @@
 <?php
 
+import('app/services/storage.php');
+import('app/services/media.php');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ワンタイムトークン
     if (!token('check')) {
@@ -16,7 +19,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         error('ディレクトリの指定が不正です。');
     }
 
-    if (isset($_POST['name']) && isset($_POST['rename'])) {
+    if (isset($_POST['type']) && $_POST['type'] === 'directory') {
+        // ディレクトリの名前を変更
+        $directory = rtrim($_POST['directory'] ?? '', '/');
+        $name      = $_POST['name']   ?? '';
+        $rename    = $_POST['rename'] ?? '';
+
+        if (!service_media_name_valid($name) || !service_media_name_valid($rename)) {
+            error('名前の指定が不正です。');
+        }
+        if ($GLOBALS['authority']['power'] < 3 && !preg_match('/^' . preg_quote($GLOBALS['config']['media_author_dir'], '/') . '(\/|$)/', $directory)) {
+            // 投稿者は、投稿者用のディレクトリの中だけ変更できる
+            error('ディレクトリの指定が不正です。');
+        }
+        if (!service_media_exist($directory, $name)) {
+            error('ディレクトリが見つかりません。');
+        }
+        if ($name !== $rename && service_media_exist($directory, $rename)) {
+            warning(['rename' => '入力された名前はすでに使用されています。']);
+        }
+
+        // 登録データ
+        $_SESSION['post']['media'] = [
+            'type'      => 'directory',
+            'directory' => $directory,
+            'name'      => $name,
+            'rename'    => $rename,
+        ];
+    } elseif (isset($_POST['name']) && isset($_POST['rename'])) {
         if (!preg_match('/^[\w\-\.]+$/', $_POST['name']) || !preg_match('/^[\w\-\.]+$/', $_POST['rename'])) {
             error('名前の指定が不正です。');
         }
