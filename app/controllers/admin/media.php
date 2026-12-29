@@ -41,5 +41,8 @@ $_view['medias'] = service_storage_list($GLOBALS['config']['file_target']['media
 // サムネイルを取得
 $_view['thumbnails'] = service_media_thumbnail_list($_GET['directory']);
 
+// サムネイルを作成できる環境か（できなければ「サムネイル更新」を出さない）
+$_view['thumbnail_available'] = service_media_thumbnail_available();
+
 // タイトル
 $_view['title'] = 'メディア管理';

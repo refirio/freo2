@@ -135,6 +135,7 @@ function service_media_thumbnail_create($path)
 {
     return service_image_thumbnail_storage($GLOBALS['config']['file_target']['media'] . $path, service_media_thumbnail_key($path));
 }
+
 /**
  * サムネイルを削除
  *
@@ -152,6 +153,97 @@ function service_media_thumbnail_remove($path)
     }
 
     return service_storage_remove($key);
+}
+
+/**
+ * サムネイルを作成できる環境かを確認
+ *
+ * どれか1つの形式でも扱えれば true を返す
+ *
+ * @return bool
+ */
+function service_media_thumbnail_available()
+{
+    foreach (['gif', 'jpg', 'png'] as $extension) {
+        if (service_image_available($extension)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * 更新が必要なサムネイルを取得
+ *
+ * FTPなどで直接置いた・変えた・消した画像を、下のディレクトリの中も含めて調べる
+ *
+ * @param string $directory
+ * @param bool   $all 今あるサムネイルも作り直す
+ *
+ * @return array path（メディアのパス）・exec（create か remove）・stale（サムネイルが元の画像より古いか）の配列
+ */
+function service_media_thumbnail_check($directory, $all = false)
+{
+    $prefix     = $directory === '' ? '' : $directory . '/';
+    $medias     = service_storage_list_all($GLOBALS['config']['file_target']['media'] . $prefix);
+    $thumbnails = service_storage_list_all(service_media_thumbnail_key($prefix));
+
+    $items = [];
+    foreach ($medias as $name => $modified) {
+        $name = (string)$name;
+        if (service_image_extension($name) === null) {
+            continue;
+        }
+
+        $stale = isset($thumbnails[$name]) && $thumbnails[$name] < $modified;
+        if ($all || $stale || !isset($thumbnails[$name])) {
+            $items[] = [
+                'path'  => $prefix . $name,
+                'exec'  => 'create',
+                'stale' => $stale,
+            ];
+        }
+    }
+    foreach (array_keys(array_diff_key($thumbnails, $medias)) as $name) {
+        $items[] = [
+            'path'  => $prefix . $name,
+            'exec'  => 'remove',
+            'stale' => false,
+        ];
+    }
+
+    return $items;
+}
+
+/**
+ * サムネイルを更新
+ *
+ * @param array $item service_media_thumbnail_check() の1件
+ *
+ * @return bool
+ */
+function service_media_thumbnail_update($item)
+{
+    if ($item['exec'] === 'remove') {
+        // 調べた後に、同じ名前の画像が登録されていれば残す
+        if (service_storage_exist($GLOBALS['config']['file_target']['media'] . $item['path'])) {
+            return true;
+        }
+
+        return (bool) service_media_thumbnail_remove($item['path']);
+    }
+
+    if (service_media_thumbnail_create($item['path'])) {
+        return true;
+    }
+
+    // 作り直せなければ、前の画像のサムネイルは消す（違う画像が表示され続けないように。無ければ元の画像かアイコンで表示される）
+    if ($item['stale']) {
+        service_media_thumbnail_remove($item['path']);
+    }
+
+    return false;
 }
 
 /**

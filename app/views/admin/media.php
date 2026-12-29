@@ -23,7 +23,7 @@
                 <?php if ($_view['current_dir']) : ?>
                 <p>作業ディレクトリは <code><?php h($_view['current_dir']) ?></code> です。</p>
                 <?php endif ?>
-                <p><a href="<?php t(MAIN_FILE) ?>/admin/media_form?directory=<?php t($_view['current_dir']) ?><?php t(empty($_REQUEST['_type']) ? '' : '&_type=' . $_REQUEST['_type']) ?>" class="btn btn-primary">メディア登録</a></p>
+                <p><a href="<?php t(MAIN_FILE) ?>/admin/media_form?directory=<?php t($_view['current_dir']) ?><?php t(empty($_REQUEST['_type']) ? '' : '&_type=' . $_REQUEST['_type']) ?>" class="btn btn-primary">メディア登録</a><?php if ($_REQUEST['_type'] !== 'iframe' && $_view['thumbnail_available']) : ?> <a href="<?php t(MAIN_FILE) ?>/admin/media_thumbnail?directory=<?php t($_view['current_dir']) ?>" class="btn btn-secondary">サムネイル更新</a><?php endif ?></p>
                 <?php if (isset($_GET['ok'])) : ?>
                 <div class="alert alert-success">
                     <svg class="bi flex-shrink-0 me-2" width="24" height="24"><use xlink:href="#symbol-exclamation-triangle-fill"/></svg>

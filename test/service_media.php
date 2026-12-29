@@ -297,6 +297,86 @@ if (!$gd) {
         test_equals('create thumbnail temp', count(glob(sys_get_temp_dir() . '/image_*')), $temp_count);
     }
 
+    // サムネイルの更新テスト（FTPなどで直接変えたとき）
+    {
+        // データ（日時を決めて置く。new は追加、same は変更なし、over は上書き、broken2 は壊れた画像で上書き、gone は元の画像を削除）
+        $update_directory = $media_directory . 'update/';
+        $update_thumbnail = $thumbnail_directory . 'update/';
+        directory_mkdir($update_directory . 'sub/');
+        directory_mkdir($update_thumbnail . 'sub/');
+
+        foreach (['new.jpg', 'same.png', 'over.jpg', 'sub/new.PNG', 'sub/123.jpg'] as $file) {
+            test_media_image($update_directory . $file, 800, 600);
+            touch($update_directory . $file, 2000);
+        }
+        foreach (['broken2.jpg', 'memo.txt'] as $file) {
+            file_put_contents($update_directory . $file, 'text');
+            touch($update_directory . $file, 2000);
+        }
+        foreach (['same.png' => 2000, 'over.jpg' => 1000, 'broken2.jpg' => 1000, 'gone.jpg' => 3000, 'sub/gone.jpg' => 3000] as $file => $modified) {
+            file_put_contents($update_thumbnail . $file, 'old');
+            touch($update_thumbnail . $file, $modified);
+        }
+
+        // 確認
+        $summary = function ($items) use ($directory) {
+            $results = [];
+            foreach ($items as $item) {
+                $results[] = $item['exec'] . ' ' . substr($item['path'], strlen($directory . '/update/'));
+            }
+            sort($results);
+
+            return $results;
+        };
+        $items = service_media_thumbnail_check($directory . '/update');
+
+        // 結果（無いものと古いものを作り、元の画像が無いものを消すこと。画像でないファイルは対象にしないこと）
+        test_equals('check thumbnail', $summary($items), [
+            'create broken2.jpg',
+            'create new.jpg',
+            'create over.jpg',
+            'create sub/123.jpg',
+            'create sub/new.PNG',
+            'remove gone.jpg',
+            'remove sub/gone.jpg',
+        ]);
+        test_equals('check thumbnail (all)', in_array('create same.png', $summary(service_media_thumbnail_check($directory . '/update', true)), true), true);
+        test_equals('check thumbnail (nothing)', service_media_thumbnail_check($directory . '/nothing'), []);
+
+        // 更新
+        $failures = [];
+        foreach ($items as $item) {
+            if (!service_media_thumbnail_update($item)) {
+                $failures[] = basename($item['path']);
+            }
+        }
+
+        // 結果（作れなかった画像だけが失敗になり、前の画像のサムネイルは残らないこと）
+        test_equals('update thumbnail failures', $failures, ['broken2.jpg']);
+        test_equals('update thumbnail broken', is_file($update_thumbnail . 'broken2.jpg'), false);
+
+        // 結果
+        test_equals('update thumbnail new', test_media_size($update_thumbnail . 'new.jpg'), [400, 300]);
+        test_equals('update thumbnail over', test_media_size($update_thumbnail . 'over.jpg'), [400, 300]);
+        test_equals('update thumbnail sub', test_media_size($update_thumbnail . 'sub/new.PNG'), [400, 300]);
+        test_equals('update thumbnail same', file_get_contents($update_thumbnail . 'same.png'), 'old');
+        test_equals('update thumbnail gone', is_file($update_thumbnail . 'gone.jpg') || is_file($update_thumbnail . 'sub/gone.jpg'), false);
+
+        // 結果（元の画像は変わらないこと）
+        clearstatcache();
+        test_equals('update thumbnail original', [test_media_size($update_directory . 'new.jpg'), filemtime($update_directory . 'new.jpg')], [[800, 600], 2000]);
+
+        // 結果（もう一度調べると、作れなかったものだけが残ること）
+        test_equals('check thumbnail (again)', $summary(service_media_thumbnail_check($directory . '/update')), ['create broken2.jpg']);
+
+        // 結果（調べた後に元の画像が登録されていれば、サムネイルを消さないこと）
+        service_media_thumbnail_update(['path' => $directory . '/update/new.jpg', 'exec' => 'remove', 'stale' => false]);
+        test_equals('update thumbnail remove (exist)', is_file($update_thumbnail . 'new.jpg'), true);
+
+        directory_rmdir($update_directory);
+        directory_rmdir($update_thumbnail);
+    }
+
     // サムネイルの一覧テスト
     {
         // 取得

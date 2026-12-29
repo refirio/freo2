@@ -922,6 +922,7 @@ define('APP_MAIL_ENVELOPE', 'no-reply@example.com');
   - エントリーの画像・フィールドの画像: 元の画像と同じディレクトリの `thumbnails/` の中に、同じ名前で置きます(`files/entries/<エントリーID>/thumbnails/<ファイル名>`)。キーは `app_file_thumbnail()`([app/bootstrap.php](app/bootstrap.php))で取得します。保存するファイル名には必ず拡張子があるので、利用者のファイルとはぶつかりません。
 - **エントリーのサムネイルは、管理画面の入力画面・確認画面の表示にだけ使います。** `/admin/file` に `size=thumbnail` を付けるとサムネイルを返し、無ければ元の画像を返します(この機能より前に登録した画像、作れなかった画像)。公開側のビューは、今までどおり元の画像を表示します。
 - サムネイルは、アップロードしたときに一時ファイル(`<一時ファイル>_thumbnail`)として作り、登録のときに元の画像と一緒に複製します。画像を削除・差し替えしたときは、サムネイルも一緒に削除します。
+- **メディアを画面を通さずに変えたとき(FTPやS3のコンソールなど)は、サムネイルが変わりません。** メディア管理の「サムネイル更新」(`/admin/media_thumbnail`)で合わせます。無いものと、元の画像より更新日時が古いものを作成し、元の画像が無いものを削除します(`service_media_thumbnail_check()`・`service_media_thumbnail_update()`。[app/services/media.php](app/services/media.php))。画面のJavaScriptが、約2秒ぶんずつ繰り返し頼みます。元の画像は縮小も変更もしません。
 ### HTML出力
 
 管理画面の「HTML出力」(`/admin/export`)で、公開側のページをHTMLファイルに出力し、CSS・画像などと一緒にZIPファイルでダウンロードできます。同じ画面から、**HTMLをサーバーの中に出力して、PHPを通さずに返す**こともできます(→ [サーバーに出力](#サーバーに出力))。設定「HTML出力設定」の `export_use_html` を有効にしたときだけ使えます(初期値は無効。無効のときはメニューに出ず、URLを開いてもエラーになります)。処理は [app/services/export.php](app/services/export.php) です。

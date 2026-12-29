@@ -199,6 +199,38 @@ function s3_copy($key, $source)
 }
 
 /**
+ * 下の階層も含めてオブジェクトを一覧
+ *
+ * s3_list() と違い、1000件を超えても最後まで取得する
+ *
+ * @param string $key
+ *
+ * @return array キーと更新日時（タイムスタンプ）の組
+ */
+function s3_list_all($key)
+{
+    list($client, $setting) = s3_init();
+
+    $objects = [];
+    try {
+        foreach ($client->getPaginator('ListObjects', [
+            'Bucket' => $setting['bucket'],
+            'Prefix' => $key,
+        ]) as $result) {
+            foreach ($result['Contents'] ?? [] as $content) {
+                $objects[$content['Key']] = strtotime((string)$content['LastModified']);
+            }
+        }
+    } catch (S3Exception $e) {
+        error('S3Exception: ' . $e->getMessage());
+    } catch (Exception $e) {
+        error('Exception: ' . $e->getMessage());
+    }
+
+    return $objects;
+}
+
+/**
  * ディレクトリを移動
  *
  * キーの末尾は / にする。途中で失敗しても元のオブジェクトが残るよう、すべて複製してから元を削除する

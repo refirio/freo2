@@ -282,6 +282,39 @@ function service_storage_temp_clean()
 }
 
 /**
+ * 下の階層も含めてファイルを一覧
+ *
+ * @param string $key ディレクトリのキー（末尾は /）
+ *
+ * @return array ディレクトリからの相対パスと更新日時（タイムスタンプ）の組
+ */
+function service_storage_list_all($key)
+{
+    $files = [];
+    if ($GLOBALS['config']['storage_type'] === 's3') {
+        foreach (s3_list_all($key) as $name => $modified) {
+            // 末尾が / のオブジェクトは、コンソールなどで作ったディレクトリの目印なので除く
+            if (!preg_match('/\/$/', $name)) {
+                $files[substr($name, strlen($key))] = $modified;
+            }
+        }
+    } elseif ($GLOBALS['config']['storage_type'] === 'file' && is_dir($key)) {
+        foreach (service_storage_list($key) as $file) {
+            if ($file['type'] === 'file') {
+                $files[$file['name']] = $file['modified'];
+
+                continue;
+            }
+            foreach (service_storage_list_all($key . $file['name'] . '/') as $name => $modified) {
+                $files[$file['name'] . '/' . $name] = $modified;
+            }
+        }
+    }
+
+    return $files;
+}
+
+/**
  * オブジェクトを一覧
  *
  * @param string $key
