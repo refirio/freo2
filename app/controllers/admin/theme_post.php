@@ -68,7 +68,7 @@ if ($_POST['exec'] == 'install') {
         error('テーマ情報を取得できません。');
     }
 
-    $setting = json_decode($themes[0]['setting'], true);
+    $setting = $themes[0]['setting'] ? json_decode($themes[0]['setting'], true) : [];
 
     if (isset($GLOBALS['theme'][$_POST['code']]['setting_default'])) {
         foreach ($GLOBALS['theme'][$_POST['code']]['setting_default'] as $key => $value) {
@@ -81,7 +81,7 @@ if ($_POST['exec'] == 'install') {
     $resource = service_theme_update([
         'set'   => [
             'version' => $GLOBALS['theme'][$_POST['code']]['version'],
-            'setting' => json_encode($setting),
+            'setting' => $setting ? json_encode($setting) : null,
         ],
         'where' => [
             'code = :code',

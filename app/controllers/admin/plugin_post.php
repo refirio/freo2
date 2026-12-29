@@ -109,7 +109,7 @@ if ($_POST['exec'] == 'install') {
         }
     }
 
-    $setting = json_decode($plugins[0]['setting'], true);
+    $setting = $plugins[0]['setting'] ? json_decode($plugins[0]['setting'], true) : [];
 
     if (isset($GLOBALS['plugin'][$_POST['code']]['setting_default'])) {
         foreach ($GLOBALS['plugin'][$_POST['code']]['setting_default'] as $key => $value) {
@@ -122,7 +122,7 @@ if ($_POST['exec'] == 'install') {
     $resource = service_plugin_update([
         'set'   => [
             'version' => $GLOBALS['plugin'][$_POST['code']]['version'],
-            'setting' => json_encode($setting),
+            'setting' => $setting ? json_encode($setting) : null,
         ],
         'where' => [
             'code = :code',
