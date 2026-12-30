@@ -136,15 +136,18 @@ jobs:
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
           cat > "$RUNNER_TEMP/notes.md" << EOF
-          ## 更新のしかた
+          ## 設置方法
+
+          新しく設置するときは、下の \`freo2-$VERSION.zip\` をダウンロードして、[設置方法](https://freo.jp/setup/) を参照してください。
+
+          ## 更新方法
 
           1. 下の \`freo2-$VERSION.zip\` をダウンロードして展開する
           2. データベースのバックアップを取り、管理画面にログインしておく
-          3. 展開したファイルを、FTP などでサーバーに上書きする
+          3. 展開したファイルを、FTPなどでサーバーに上書きする
           4. 管理画面の「バージョン情報」→「システムの更新」（\`/admin/update\`）を開き、画面の案内に従う
 
-          「Source code」の ZIP には不要なファイルの一覧が入っていないため、更新には \`freo2-$VERSION.zip\` を使ってください。
-          新しく設置するときは、[設置方法](https://freo.jp/freo2/setup/) を参照してください。
+          「Source code」のZIPには不要なファイルの一覧が入っていないため、更新には \`freo2-$VERSION.zip\` を使ってください。
           EOF
 
           options=""

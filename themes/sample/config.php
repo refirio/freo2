@@ -21,10 +21,10 @@ $GLOBALS['theme']['sample']['detail'] = <<< EOM
 EOM;
 
 /* テーマバージョン */
-$GLOBALS['theme']['sample']['version'] = '0.0.0';
+$GLOBALS['theme']['sample']['version'] = '0.0.1';
 
 /* テーマ更新日 */
-$GLOBALS['theme']['sample']['updated'] = '2025-12-20';
+$GLOBALS['theme']['sample']['updated'] = '2026-12-30';
 
 /* テーマ製作者 */
 $GLOBALS['theme']['sample']['author'] = 'refirio';

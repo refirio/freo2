@@ -22,10 +22,10 @@ $GLOBALS['plugin']['sample']['detail'] = <<< EOM
 EOM;
 
 /* プラグインバージョン */
-$GLOBALS['plugin']['sample']['version'] = '0.0.0';
+$GLOBALS['plugin']['sample']['version'] = '0.0.1';
 
 /* プラグイン更新日 */
-$GLOBALS['plugin']['sample']['updated'] = '2025-10-30';
+$GLOBALS['plugin']['sample']['updated'] = '2026-12-30';
 
 /* プラグイン製作者 */
 $GLOBALS['plugin']['sample']['author'] = 'refirio';
@@ -33,5 +33,5 @@ $GLOBALS['plugin']['sample']['author'] = 'refirio';
 /* プラグインURL */
 $GLOBALS['plugin']['sample']['link'] = 'https://refirio.org/';
 
-/* HTML出力で出力するページ（false なら HTML出力に対応しない） */
+/* HTML出力で出力するページ（false ならHTML出力に対応しない） */
 $GLOBALS['plugin']['sample']['export'] = ['/sample/'];

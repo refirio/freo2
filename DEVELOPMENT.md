@@ -3,8 +3,8 @@
 freo2のコードをはじめて読む・改修する・プラグインやテーマを作る人向けの案内です。
 「どこに何があるか」「1リクエストがどう処理されるか」「どう書くのがこのコードベースの作法か」を、実際のファイルを示しながら説明します。
 
-- 公式サイト: https://freo.jp/freo2/
-  - [設置方法](https://freo.jp/freo2/setup/) / [開発環境構築方法](https://freo.jp/freo2/develop/) / [テーマ](https://freo.jp/freo2/theme/) / [プラグイン](https://freo.jp/freo2/plugin/)
+- 公式サイト: https://freo.jp/
+  - [設置方法](https://freo.jp/setup/) / [開発環境構築方法](https://freo.jp/develop/) / [テーマ](https://freo.jp/theme/) / [プラグイン](https://freo.jp/plugin/)
   - このガイドと公式サイトの内容が食い違う場合、設置・テーマ・プラグインの手順は公式サイトを正とします
 - freo2で何ができるか(機能の紹介): [OVERVIEW.md](OVERVIEW.md)
 - すぐに使えるプラグイン: https://github.com/refirio/freo2-plugins
@@ -57,7 +57,7 @@ Laravelなどに慣れていると最初は戸惑いますが、処理はファ�
 
 ## 2. セットアップ
 
-公式の手順は [設置方法](https://freo.jp/freo2/setup/) と [開発環境構築方法](https://freo.jp/freo2/develop/) にあります。
+公式の手順は [設置方法](https://freo.jp/setup/) と [開発環境構築方法](https://freo.jp/develop/) にあります。
 ここでは、その要点をまとめます。
 
 ### 必要な環境
@@ -1039,7 +1039,7 @@ php index.php "/cli/export?zip=/path/to/export.zip"
    $GLOBALS['theme']['mytheme']['code']        = 'mytheme';
    $GLOBALS['theme']['mytheme']['name']        = 'マイテーマ';
    $GLOBALS['theme']['mytheme']['description'] = 'テーマの説明。';
-   $GLOBALS['theme']['mytheme']['version']     = '0.0.0';
+   $GLOBALS['theme']['mytheme']['version']     = '0.0.1';
    $GLOBALS['theme']['mytheme']['updated']     = '2026-01-01';
    ```
 
@@ -1130,7 +1130,7 @@ plugins/<コード>/
 $GLOBALS['plugin']['myplugin']['code']        = 'myplugin';
 $GLOBALS['plugin']['myplugin']['name']        = 'マイプラグイン';
 $GLOBALS['plugin']['myplugin']['description'] = 'プラグインの説明。';
-$GLOBALS['plugin']['myplugin']['version']     = '0.0.0';
+$GLOBALS['plugin']['myplugin']['version']     = '0.0.1';
 $GLOBALS['plugin']['myplugin']['updated']     = '2026-01-01';
 ```
 
@@ -1345,7 +1345,7 @@ function myplugin_dashboard()
 - データベースの形式が変わる更新では、新しいコードで未ログインからログインできないことがあります。そのため、利用者の手順は「先にログインしてから上書き」にしています。それでも入れないときは、`DEBUG_PASSWORD` を設定して `/?_mode=db_migrate` を開きます。
 - マイグレーションの実行はlevisの `db_migrate_execute()` です。
 
-**リリースは自動です。** `main` への push で `app/version.php` が変わると、[.github/workflows/release.yml](.github/workflows/release.yml) がタグ(`v<バージョン>`)とReleaseを作り、`freo2-<バージョン>.zip` を添付します。同じタグがあるときは何もしません。ハイフンの付いたバージョン(`2.0.0-alpha-27` など)には Pre-release の印が付きます。
+**リリースは自動です。** `main` への push で `app/version.php` が変わると、[.github/workflows/release.yml](.github/workflows/release.yml) がタグ(`v<バージョン>`)とReleaseを作り、`freo2-<バージョン>.zip` を添付します。同じタグがあるときは何もしません。ハイフンの付いたバージョン(`2.0.0-beta-1` など)には Pre-release の印が付きます。
 
 **ZIPには `app/removed_files.txt`(削除済みファイルの一覧)が入ります。** リポジトリにはコミットしません。
 
